@@ -43,6 +43,7 @@ struct CaptionStyleControls:View {
                         }
                     }.padding(12).task{await loadThumbnails()}
                 }
+            TitleStylePresetControls(store:store)
             Spacer()
             Button{store.matchCaptionTrackStyle()}label:{Image(systemName:"rectangle.stack").frame(width:30,height:30)}
                 .buttonStyle(.plain).help("Match caption track style").accessibilityLabel("Match caption track style")

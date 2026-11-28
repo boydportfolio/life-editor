@@ -7,6 +7,8 @@ struct TextPresetControls:View {
     @State private var thumbnails:[TextFamily:CGImage]=[:]
     @State private var thumbnailError=false
     var body:some View {
+        VStack(alignment:.leading,spacing:8){
+        if store.selectedCaptionTrack==nil{TitleStylePresetControls(store:store)}
         LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:8){
             ForEach(TextFamily.allCases,id:\.self){family in
                 Button{apply(family)}label:{
@@ -18,6 +20,7 @@ struct TextPresetControls:View {
                 }.buttonStyle(.plain).help("Apply \(family.rawValue) text appearance").accessibilityLabel("Apply \(family.rawValue) text preset")
             }
         }.task{await loadThumbnails()}
+        }
     }
     func apply(_ family:TextFamily){
         guard let clip=store.selectedClip else{return}
