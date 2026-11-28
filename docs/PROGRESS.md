@@ -125,3 +125,10 @@ track duplication. Full native/helper checks pass 366 tests and the optimized bu
 passes. Native inspection verifies the key/favorite/duplicate controls; pointer-drag
 inspection remains limited by the automation connection. Broad roadmap gates and
 the overall planning estimate remain unchanged.
+
+
+November 27 planning: [the product completion plan](NEXT-STEPS.md) incorporates
+the source/competitor audit and prioritizes media organization, retiming, timeline
+interaction and functional settings. Earlier completion percentages are historical
+planning estimates, not a current reassessment. Implementation and verification
+will be recorded in a separate checkpoint; broad gates remain open.

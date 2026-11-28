@@ -4,7 +4,9 @@ Status: **planned** unless marked otherwise. A model field or a control alone do
 not complete a feature. Completion requires UI, persistence, undo, preview,
 export and relevant verification. This register retains the owner's full scope.
 
-Current priority: remaining preview gates after the completed
+Current priority: the [product completion plan](NEXT-STEPS.md), beginning with a proper
+media library, music/retiming and timeline interaction, plus functional application,
+project and export settings. Existing release gates remain open after the completed
 [running-app workflow and interface audit](MANUAL-WORKFLOW-AUDIT.md).
 [Reader reliability evidence](NATIVE-READER-INVESTIGATION.md) remains part of QA.
 
@@ -105,3 +107,20 @@ Gate: every creative feature previews, saves, undoes and exports correctly.
 - [ ] Demonstrated music-performance multicam, styled social video, student/personal workflows.
 
 Future separate projects: Windows/Linux/iPad, HDR export, external plugin API, live capture (outside initial scope). No speculative platform abstraction, cloud account, subscription, watermark or mandatory AI/network.
+
+
+## November 27 additions
+
+The [product completion plan](NEXT-STEPS.md) incorporates the competitive review
+and retains the ten workstreams in delivery order. Additions below are planned
+until a checkpoint records complete behavior and verification.
+
+- [ ] Persistent media bins/favorites/source ranges, searchable thumbnail/list library, library-only import, source preview and drag/range placement.
+- [ ] Searchable settings with functional editing/playback/audio/storage/export preferences; custom validated project/export resolutions and rational frame rates.
+- [ ] Accessible direct Save/Save As/project configuration; separate named-project autosave and crash recovery preferences.
+- [ ] Visual property curve editing and reusable user title/caption/motion styles; font discovery and missing-font replacement.
+- [ ] Master output processing/true peaks/loudness targets; optional local voiceover, speech cleanup and ducking.
+- [ ] Basic masks/chroma key/blend modes, stabilization/tracking, LUTs and color scopes as subsequent competitive additions.
+- [ ] Saved export presets, bitrate/quality controls and estimates; explicit ranges, batch delivery and still-frame export.
+
+Existing phase requirements and release gates above continue to apply.

@@ -1,6 +1,12 @@
 # Status
 
-Version: pre-1.0 development. The Phase 0 technical foundation workflow is
+Version: pre-1.0 development. Read this historical feature log alongside the
+latest [progress](PROGRESS.md), [editing checkpoint](EDITING-WORKFLOWS-CHECKPOINT.md)
+and [current completion plan](NEXT-STEPS.md). Later checkpoints supersede older
+counts and statements about unpublished releases. The published source preview
+is `0.1.0-alpha.1`; it does not establish consumer release readiness.
+
+The Phase 0 technical foundation workflow is
 verified on the local M4; later phase gates remain open. The full scope is retained
 in ROADMAP.md; source publication is not a claim of release readiness.
 
