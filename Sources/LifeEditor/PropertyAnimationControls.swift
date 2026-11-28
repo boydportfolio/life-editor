@@ -5,6 +5,7 @@ struct PropertyAnimationControls:View {
     @ObservedObject var store:EditorStore
     @State private var expanded=false
     @State private var keysExpanded=false
+    @State private var graphExpanded=false
     @State private var selectedKeys=Set<UUID>()
     @State private var choiceID=""
     @State private var value=""
@@ -16,9 +17,12 @@ struct PropertyAnimationControls:View {
         if !store.propertyAnimationChoices.isEmpty {
             DisclosureGroup("Animate",isExpanded:$expanded){
                 VStack(spacing:8){
+                    HStack(spacing:4){
                     Picker("Property",selection:Binding(get:{target?.identity ?? ""},set:{choiceID=$0;selectedKeys=[];refresh()})){
                         ForEach(store.propertyAnimationChoices,id:\.identity){item in Text(name(item)+(store.supportsPropertyAnimation(item) ? "":" · Read only")).tag(item.identity)}
                     }.accessibilityLabel("Animated property")
+                    keyButton("chart.xyaxis.line","Edit property curve",disabled:curve==nil){graphExpanded=true}
+                    }
                     HStack(spacing:4){
                         keyButton("backward.end","Previous property key",disabled:target.flatMap{store.adjacentPropertyKey($0,direction:-1)}==nil){if let target{store.selectAdjacentPropertyKey(target,direction:-1)}}
                         TextField("Value",text:$value).textFieldStyle(.roundedBorder).accessibilityLabel("Animated property value").onSubmit{commit()}.disabled(!editable || store.selectedPropertyLocalTime==nil)
@@ -29,6 +33,7 @@ struct PropertyAnimationControls:View {
                     }
                 }.padding(.top,8)
             }.popover(isPresented:$keysExpanded){keyChooser}
+                .popover(isPresented:$graphExpanded){if let target{PropertyCurveGraph(store:store,target:target,selectedIDs:$selectedKeys)}}
                 .onAppear{refresh()}
                 .onChange(of:store.selection){_,_ in selectedKeys=[];refresh()}
                 .onChange(of:store.playheadTime){_,_ in refresh()}
