@@ -28,6 +28,10 @@ Frames from Life Editor exports: a performance title and a styled portrait edit.
 | Scrub and step through frames | Crop, transform and use safe guides | Synchronize and switch camera angles |
 | Undo edits and recover projects | Import/export SRT captions | Keep a continuous master audio track |
 
+Browse imported media as thumbnails or a list, search and sort it, organize folders
+and favorites, and preview source In/Out selections before adding them to a track.
+Imports enter the library by default; Settings can restore immediate placement.
+
 Multicam editing includes four camera previews, reviewed waveform/timecode
 alignment, optional clock-drift correction, and video/audio switching decisions.
 Drag cut boundaries in the timeline or refine them numerically.
@@ -41,13 +45,24 @@ and choose a portrait, square, landscape or 4:5 project canvas. Social safe guid
 stay out of exports. Star favorite filters or drag a filter onto a timeline clip.
 Use Animate to select, copy and paste property keys between compatible clips.
 
+Audio clips can repeat with adjustable linear or equal-power crossfades. Prepare
+reverse audio or a continuous varispeed ramp, audition it, then apply it as an
+editable recipe; detached camera audio is supported. Video reverse and speed
+ramps remain on the roadmap.
+
 Projects save as `.lifeedit` packages. Reference your originals or collect media
 into a portable project. Preview and export use the same compositor; exports use
 full-quality media and a fixed snapshot of your edit.
 
+Settings cover project defaults, timeline display and snapping, proxies, monitoring,
+transcription language, autosave and cache storage. Project and export settings
+support resolution presets, custom dimensions and exact rational frame rates;
+encoder availability depends on the format and Mac. Save named export presets
+and reusable text styles, or favorite fonts and preview them with your own words.
+
 Export video as H.264, HEVC or ProRes, or audio as WAV, AIFF or M4A. Choose the whole
 sequence or a range, with captions burned in or a clean picture plus separately
-exported SRT. See the [tested formats](docs/FORMATS.md) for import coverage.
+exported SRT. Export a composited frame as PNG from the File menu. See the [tested formats](docs/FORMATS.md) for import coverage.
 
 ## Build and try it
 
@@ -70,9 +85,10 @@ format support, see the [pinned media-helper build](docs/FFMPEG.md).
 ### Make a first edit
 
 1. Import footage or music with the import button or **⌘I**.
-2. Arrange clips in the timeline; drag an edge to trim or press **⌘B** to split.
-3. Add a title, choose a look, or drag the audio fade handles.
-4. Save with **⌘S**, then use the export button to render your video.
+2. Select an item in Media, choose In/Out, and use **Add** or drag it to a matching timeline track.
+3. Arrange clips; drag an edge to trim or press **⌘B** to split.
+4. Add a title, choose a look, or drag the audio fade handles.
+5. Save with the toolbar button or **⌘S**, then use Export (**⌘E**) to render your video.
 
 Normal edits preserve gaps. Same-track collisions do not silently overwrite
 material, and committed edits support undo.
@@ -81,8 +97,8 @@ material, and committed edits support undo.
 
 **Pre-1.0, in active development.** Everyday editing, multicam and creator tools
 are already implemented, with broader workflow and usability validation underway.
-Loops, reverse, speed ramps and parts of the creative toolkit
-remain on the roadmap.
+Video reverse/speed ramps, broader loop/automation integration and parts of the
+creative toolkit remain on the roadmap.
 
 [Current progress](docs/PROGRESS.md) separates working features from remaining
 work. [Verification](docs/VERIFICATION.md) records actual test results and their
@@ -99,6 +115,7 @@ Original project code is MIT licensed; dependencies have
 | Action | Shortcut |
 |---|---|
 | Import / Open / Save | ⌘I / ⌘O / ⌘S |
+| Export / Project Settings | ⌘E / ⇧⌘, |
 | Play/pause / frame step | Space / ← → |
 | Split / delete | ⌘B / Delete |
 | Duplicate / ripple delete | ⌘D / ⇧Delete |

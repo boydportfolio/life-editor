@@ -124,3 +124,11 @@ until a checkpoint records complete behavior and verification.
 - [ ] Saved export presets, bitrate/quality controls and estimates; explicit ranges, batch delivery and still-frame export.
 
 Existing phase requirements and release gates above continue to apply.
+
+
+Implemented November 27 slices are detailed in the
+[workflow expansion checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md): source-library
+organization/placement, functional settings, audio looping and prepared audio
+reverse/varispeed ramps, ordinary drag feedback, reusable text styles and richer
+delivery. Broad boxes above remain open for their full acceptance criteria; audio
+retiming does not complete video retiming or all source-clock relationships.

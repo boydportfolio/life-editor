@@ -1,9 +1,13 @@
 # Progress toward 1.0
 
-Updated: 2026-11-10. Overall planning estimate: **about 65%** of the full owner
-scope, with a rough **60–70% range**. This is an engineering estimate of integrated
-behavior and remaining work, not a percentage of checked boxes, lines of code or
-passing tests. It is not a release-readiness score.
+Updated: 2026-11-27. The [workflow expansion checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md)
+records the latest integrated library, audio-retiming, timeline, settings and
+delivery work. The native/helper suite reports 406 tests across 15 suites passing
+(two optional diagnostic/gallery fixtures skipped), and the optimized app build
+passes. Manual native-window inspection was unavailable.
+
+The previous November 10 estimate of about 65% (60–70% range) is historical.
+No current overall percentage or release-readiness score is asserted.
 
 The [requirement register](ROADMAP.md) remains authoritative. Its broad checkboxes
 stay open until every part of the requirement and its acceptance evidence exists.
@@ -11,15 +15,17 @@ stay open until every part of the requirement and its acceptance evidence exists
 | Milestone | Evidence and current state | Remaining work |
 |---|---|---|
 | Phase 0: risky foundations | Technical gate verified locally: real layered edit, save/reopen, shared-render export, sample placement and four proxy previews. | M1 performance measurements belong to the release gate. |
-| Phase 1: everyday editing | Most everyday paths implemented: layered editing, guarded placement, rational timing, waveforms/proxies, automation, project recovery and six export formats. | Complete track/document commands, broader linked editing and failure coverage, broader property/key selection, full VFR/HDR/format matrix. |
-| Phase 2: music and multicam | Beat/manual grids, waveform/timecode/marker sync, reviewed clock correction, persistent master, armed switching, range replacement and direct cut refinement are integrated, with a connected four-camera native fixture. | Adjustable loop crossfades, reverse, speed ramps and broader real-footage/performance workflow validation. |
+| Phase 1: everyday editing | Layered editing, source library/range placement, guarded drag candidates, rational timing, waveforms/proxies, automation, project recovery and configurable export/settings are integrated. | Complete track/document commands, broader linked editing and failure coverage, broader property/key selection, full VFR/HDR/format matrix. |
+| Phase 2: music and multicam | Beat/manual grids, waveform/timecode/marker sync, reviewed clock correction, persistent master, armed switching, range replacement and direct cut refinement are integrated, with a connected four-camera native fixture. | Video reverse/speed ramps, pitch-locked variable retiming, broader loop/automation relationships and real-footage/performance validation. Audio loops/crossfades and prepared audio reverse/varispeed ramps are integrated. |
 | Phase 3: creator toolkit | Original filters/transitions, adjustment layers, tonal controls, text families/entrances, shared background geometry/borders/shadows, text alignment/spacing and layout recipes, editable drawing, RGB curves/levels/selective HSL, caption styles, color picker, position/zoom keyframes, social canvases and SRT/clean-caption delivery are integrated. | Broader property/keyframe editing, remaining effects-browser integration and real on-device speech QA. |
 | Phase 4: release quality | CI, optimized source builds, helper licensing, native integration tests and UI render checks are in place. | Full accessibility/keyboard audit, musician/student usability, M1 profiling/adaptive quality, failure matrix and all three demonstrated owner workflows. |
 
-## Current phase: creator toolkit
+## Current focus: editing workflow completion
 
-Phase 3 continues at the owner's request, with its [delivery plan](PHASE3.md).
-Phase 2's remaining work stays in the requirement register.
+The owner prioritized the source library, music/retiming and timeline interaction,
+with extensive functional settings and easier saving. The [completion plan](NEXT-STEPS.md)
+coordinates these with the existing [creator-toolkit plan](PHASE3.md). Earlier
+unfinished requirements stay in the requirement register.
 
 The [creative controls checkpoint](CREATIVE-CHECKPOINT.md) now integrates advanced
 static color, editable strokes/points, reusable caption styles and a collected
@@ -132,3 +138,14 @@ the source/competitor audit and prioritizes media organization, retiming, timeli
 interaction and functional settings. Earlier completion percentages are historical
 planning estimates, not a current reassessment. Implementation and verification
 will be recorded in a separate checkpoint; broad gates remain open.
+
+
+November 27 implementation: [the workflow expansion checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md)
+adds the persistent source library, audio loops/crossfades and prepared audio
+reverse/continuous varispeed ramps, validated ordinary timeline ghosts, extensive
+functional settings, exact project/export configuration, named delivery presets,
+composited PNG export and reusable text/font browsing. Schema 12 retains derived
+source recipes and portable dependencies. Full native/helper checks pass 406 tests
+across 15 suites; see VERIFICATION.md for the final build and inspection limitations.
+Video retiming and the remaining broad phase gates stay open; no overall percentage
+or 1.0 completion claim is made.

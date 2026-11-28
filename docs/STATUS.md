@@ -1,233 +1,48 @@
-# Status
+# Current status
 
-Version: pre-1.0 development. Read this historical feature log alongside the
-latest [progress](PROGRESS.md), [editing checkpoint](EDITING-WORKFLOWS-CHECKPOINT.md)
-and [current completion plan](NEXT-STEPS.md). Later checkpoints supersede older
-counts and statements about unpublished releases. The published source preview
-is `0.1.0-alpha.1`; it does not establish consumer release readiness.
+Pre-1.0 native Mac editor. The source preview `0.1.0-alpha.1` remains separate from
+current development and does not establish a signed consumer release.
 
-The Phase 0 technical foundation workflow is
-verified on the local M4; later phase gates remain open. The full scope is retained
-in ROADMAP.md; source publication is not a claim of release readiness.
+The [November 27 workflow checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md) is the latest
+feature summary. [Verification](VERIFICATION.md) records actual checks and limits;
+[the requirement register](ROADMAP.md) retains unfinished scope.
 
-## Implemented and integrated
+## Integrated
 
-Native shell and resizable/collapsible viewer/timeline/panels; real local media;
-undoable move/trim/split/duplicate/delete/ripple-delete; source/overlap/lock safety;
-volume/fade/opacity; constant pitch-locked/varispeed retiming; markers; musical
-grids/tap/onset analysis; original look thumbnails/strength/adjustments; normalized
-viewer transforms/crop; multiline titles/colors/background/outline; SRT captions;
-portable collection/relative references, bookmarks/relink and recovery selection;
-multicam groups/cuts/audition with persistent master; reader/writer exports with
-six formats/ranges/progress/cancel/atomic replacement.
+- Native large viewer, layered timeline, contextual inspectors, remembered layout,
+  undoable edits, markers, snapping, waveforms and filmstrips.
+- Persistent searchable media library with folders/favorites/source previews and
+  In/Out placement; import-only organization and compatible-track dragging.
+- Move/trim/split/slip/roll/ripple/insert/overwrite, link/group/detach, ordinary track
+  duplication and validated candidate feedback with cancellation/stale protection.
+- Multicam sync/correction/switching/refinement with separate persistent master audio.
+- Beat analysis, musical grids/metronome, audio loops/crossfades, constant retiming,
+  freeze extension and native prepared audio reverse/continuous varispeed ramps.
+- Fades/automation, gain/pan/channels/EQ/clip limiter, mix sample peaks and integrated
+  loudness. Sample peaks are not true peaks; summed tracks can still clip.
+- Shared color/effects/transitions/adjustment layers; RGB curves/levels/HSL/white
+  balance; transforms/crop; titles/captions/word timing, stickers/shapes/drawing.
+- Motion/property keys and bounded compatible key copy/paste; font previews,
+  favorites/recents and saved title/caption appearance styles.
+- Schema-12 projects with legacy migration/future-version protection, autosave and
+  recovery, references/relink/portable collection and protected derived sources.
+- Searchable functional settings, custom project/export resolutions and rational
+  rates, named export presets/bitrates/ranges/captions and composited PNG frames.
 
-Direct timeline automation supports points, level/fade handles, linear/eased/hold
-curves, numeric navigation and exact gesture undo. Point/visible-point copy and
-paste preserve rational spacing, effective levels and curves across clip base
-levels; collision merges and atomic range/lane validation undo as one edit. Marker controls include notes,
-colors, ranges and source anchoring. A shared hue/SV/RGB/HEX/alpha popover supplies
-recent/saved swatches and viewer sampling. Six deterministic title entrances
-preserve animation clocks through trimming/splitting/retiming. Standard commands
-include recent/duplicate/revert and debounced autosave, with serialized recovery.
+## Remaining work
 
-Native integration verifies real frames and samples. Tests include exact 1-second
-retimed audio at 48 kHz, pitch/onset/fades, rendered preset/transform/title output,
-multicam red→blue cuts, codecs/channels, collection transfer and cancellation.
+The [completion plan](NEXT-STEPS.md) retains the ten workstreams. In particular:
 
-## Required work before 1.0
+- Video reverse/speed ramps; pitch-locked variable retiming; broader loop/automation
+  and source/group/multicam retiming integration.
+- Complete real-footage timeline pointer/keyboard acceptance and trim-frame feedback.
+- Visual property graphs, broader animation/preset workflows and real speech QA.
+- Master finishing/true peaks, richer compositing/tracking/stabilization/color scopes.
+- Broad mixed/VFR/HDR/codec/long-project and corrupt/full-disk/disconnected-drive matrix.
+- Full keyboard/VoiceOver/Reduce Motion, musician/student usability, M1 16GB and
+  adaptive-quality measurements, and all three demonstrated owner workflows.
+- Signed/notarized consumer installation when distribution credentials are available.
 
-- Broader drift-correction coverage and complete music/retiming workflows.
-- Broader linked/group splice coverage, complete track controls,
-  full keyframe copy/paste/multi-point editing and animation of other parameters.
-- Loops/crossfades/reverse and speed ramps; broader freeze integration.
-- White-balance sampling; complete social text animation
-  and animated crop/rotation plus other parameter keyframes. Local transcription
-  has capability/privacy guards and source-time mapping but needs real speech QA.
-- Comprehensive metadata/VFR/HDR handling and broad tested codec/container matrix.
-- Complete native document integration and migration paths; disconnected/full-disk
-  failure fixtures.
-- Full VoiceOver/keyboard/hit-target audit, musician/student usability testing,
-  M1 performance measurements, adaptive quality and all three owner workflows.
-
-New integrated foundations include four synchronized proxy previews, waveform
-sync candidates with confidence/manual offsets, proxy/cache controls, pinned LGPL
-helper conversion, multi-selection/groups/clipboard, vector shapes/drawing, all 14
-transition graphs with source-handle-safe boundary objects, and shared audio DSP
-with gain/pan/channel mapping/EQ/optional limiter, sample meters and calibrated
-stereo BS.1770 integrated loudness. These do not close complete phase gates.
-
-Other limits: rational timing bounded to 24 h/representable values; constant speed
-uses six decimals; four live angles per page. Missing effects/fonts persist with
-inspector warnings; broader missing-resource workflows still need QA. Peaks are sample peaks, not true peaks. Limiter
-is per clip; summed tracks may still clip. No Developer ID/notary identity is
-available, so development builds remain ad-hoc signed.
-
-
-Latest integrated additions: native-rate multiresolution per-channel waveforms,
-exact visible sample windows, separate video/audio/both switching with live audition,
-range replacement in either decision lane, stable cut IDs and numeric cut refinement.
-Forward/backward NTSC stepping now preserves an exact rational transport clock.
-Insert/overwrite and ripple trim now produce an explicit candidate timeline before
-Apply; undo restores the exact original document. Unsupported multicam splices and
-ambiguous cross-track relationships are rejected. Real filmstrips use bounded
-thumbnail jobs, and per-track heights persist locally with keyboard/VoiceOver controls.
-Native timecode reading validates 32/64-bit tracks, rational clocks, drop-frame flags
-and day rollover. Waveform/timecode alignment uses reviewed candidates with a visible
-reference and rejects stale results. Oriented still images
-retain their display geometry while thumbnails decode at bounded size. Waveforms
-remain available in memory if the disposable disk cache cannot be written.
-
-An explicit source-boundary Freeze action creates a silent, detached clip referencing
-the last valid source frame. Native tests compare its preview/export color to ordinary
-playback, verify silence, and exercise VFR timing, persistence, undo and cancellation.
-Freeze does not yet support speed/slip/roll or multicam source extensions.
-
-Source-aware crop ratios, Fit/Fill and undoable straightening now use the same
-persisted transform in preview and export, including oriented still images. Schema 1
-through 8 projects migrate to schema 9; unknown future project/recovery data is protected.
-Schema boundaries prevent older readers from silently omitting adjustment-layer or
-new tonal-control, explicit camcorder-date or text-background rendering.
-
-Live stereo Mix sample-peak meters now decode bounded windows from the current
-playback mix in the background, with clipping, seek/mix invalidation and visible-only
-updates. They measure the project mix before device/system volume. Eight original
-text families have actual rendered thumbnails and one-step undo. Clip-marker
-alignment reviews a single recording at a time without moving other angles; its
-source impulse matches preview and export after save/reopen.
-
-Timed adjustment layers now process the picture beneath them through the shared
-renderer, with opacity automation, actual thumbnails, bypass/reset, effect-setting
-copy/paste and exact undo. Native tests cover layer order, timing, seeded effect
-clocks, save/reopen and decoded preview/export comparisons.
-
-Blocking export, audio measurement, live-meter, retime, DSP and freeze-frame native
-reads now run on dedicated
-I/O queues. Export admission bounds active/pending jobs; cancellation waits for native
-operations to unwind before cleanup. A 12-request native export stress test verifies
-concurrent completion and cancellation preserving an existing destination.
-
-Whites, Black Point and Brilliance now use original linear-light tonal operators
-with neutral defaults, strength, bypass, reset, clipboard settings and shared
-preview/export rendering. Brilliance combines local contrast and tonal recovery;
-it does not reproduce Apple Photos processing.
-
-The VHS camcorder date overlay accepts explicit timezone-qualified dates or a
-reviewed local content-creation metadata candidate. Date/time/both, four corners
-and visibility persist with the effect; source clocks follow retiming and hold
-through freezes. Preview, thumbnails and export share Core Text rendering. No
-current-date or filesystem-date fallback is used. Display-only clocks avoid
-overflow without changing rational editing or media timing. Adjustment-layer
-animated effect clocks use the same checked rendering path; regression fixtures
-include large prime-denominator source starts and high rational frame rates.
-
-Automation clipboard is bounded to 10,000 points/1 MB. It copies stored visible
-knots without adding implicit guards. Shift-click and Select Visible build point
-groups for time/level moves, curve changes, copy and delete as one undoable edit.
-Group moves preserve spacing and reject collisions or out-of-range results atomically.
-Volume group level changes below the graph's −60 dB floor require individual edits;
-individual numeric controls retain quieter levels and silence. Animation beyond
-volume/opacity remains open.
-Camcorder formats are fixed ISO date/24-hour time, with an explicit fixed UTC offset.
-
-Waveform synchronization now offers opt-in clock correction with early/middle/late
-source/master anchors, confidence and uncertainty. Preview leaves the project
-unchanged; Apply is one undoable edit. The persistent master, camera cuts and
-original files remain unchanged. Manual offset review remains available after
-correction. Native integration checks early/late frame alignment, exact master
-samples, save/reopen and decoded range exports.
-
-Automatic clock correction currently requires at least three minutes of shared
-audio, reliable local matches separated by at least two minutes, and a consistent
-clock within approximately ±1%. The initial offset search is ±120 seconds. It
-accepts dedicated, unretimed camera tracks referenced to the group's master;
-negative preroll, reused tracks, external links, transitions and artistic slips
-require manual preparation. Ambiguous recordings remain manually alignable.
-
-Multicam mode now adds compact video/audio decision lanes above the media tracks.
-Boundary drags show a candidate without changing the document; release commits one
-undoable edit. Frame snapping, Option bypass, Escape cancellation and named
-accessibility targets accompany the existing numeric keyboard controls. Cuts stay
-between chronological neighbors; the opening decision stays at zero. Playback,
-armed switching, pending placement, stale projects, affected locks and newly
-unavailable source intervals reject edits. Existing unrelated camera gaps remain
-editable. Delete affects the selected decision rather than previously selected media.
-
-A four-camera native fixture checks waveform alignment with explicit review of a
-lower-confidence result, an armed hotkey pass, timeline pointer refinement,
-save/reopen, decoded ProRes frames and continuous master PCM/WAV export. The full
-Phase 2 feature gate remains open; loops/crossfades, reverse, speed ramps and the
-remaining musical tools are still required. See PROGRESS.md for the qualified
-overall estimate.
-
-Phase 3 now includes shared title-background styling: none, square, rounded, pill
-and speech bubble; fill/alpha, padding, corner radius, background border and shadow.
-Actual visual choices use the same Core Text renderer as preview/export. Typography
-presets preserve the background, and typewriter reveals retain stable full-text
-bounds. Controls are disclosed and support numeric editing and grouped slider undo.
-Schema 6 preserves exact legacy rendering when the new optional styling is absent.
-Older readers refuse these projects instead of silently omitting visible styling.
-Text now supports left/center/right alignment and canvas-point letter/line spacing,
-with stable typewriter layout, grouped undo and shared preview/export rendering.
-Schema 7 preserves nil legacy typography and protects new styling from older readers.
-Four reusable layouts (Title, Lower Third, Label and Lyrics) change only size and
-position, preserving words, appearance, timing and animation.
-The complete creator toolkit remains in the [Phase 3 plan](PHASE3.md) and
-[requirement register](ROADMAP.md).
-
-Local full native/helper verification: 277 tests across 15 suites pass (2026-10-28). Optimized ad-hoc app build passes. These measurements are from the local
-M4 and do not establish the M1 performance targets.
-
-The October 27 [requirements audit](AUDIT-2026-10-27.md) records UI and safety
-fixes. Timeline collapse is now remembered, multicam previews sit beside the output,
-and malformed clip clipboard data is rejected atomically. The
-[first public preview](PUBLIC-PREVIEW.md) targets November 1, separately from 1.0.
-
-Audio and video tracks now expose additive audio solo in both the inspector and
-timeline header, including empty tracks. Mute overrides solo; hidden video keeps
-its audio. Solo does not hide pictures. State persists in schema 8 and is undoable.
-
-Installed font families and native faces/weights now have a searchable compact
-picker. PostScript names persist; unavailable names remain until explicitly
-replaced. Emoji and imported-image stickers are timed title/image objects with
-existing transform, trim and opacity controls. Image alpha, collection, undo and
-shared preview/export are verified; no new schema or bundled fonts are needed.
-
-The [creative controls checkpoint](CREATIVE-CHECKPOINT.md) adds static master/RGB
-curves, levels and selective HSL; editable drawing strokes/points and accurate
-erasing; four caption styles and track matching. Schema 9 protects the new color
-processing. A connected portable portrait project reproduces decoded export after
-reopening. The new-project first-edit undo identity mismatch is also fixed.
-
-The [social delivery checkpoint](SOCIAL-DELIVERY.md) adds preview-only composition
-safe guides, direct SRT/manual caption access, previous/next cue navigation and
-styled consecutive cues without moving existing captions. Automatic reuse skips
-hidden tracks. Export opens with the exact project canvas instead of defaulting
-every composition to landscape. No schema change is required.
-
-The [social framing checkpoint](REFRAMING-CHECKPOINT.md) adds position/zoom
-animation with exact edit clocks, evaluated viewer handles and shared rendering;
-portrait/landscape/square/4:5 project canvas choices survive first-video import.
-Caption burn-in is now an explicit video export option, with clean video preserving
-other titles and SRT timing. Schema 10 protects motion and canvas intent; versions
-1–9 migrate. General animated crop/rotation and word highlighting remain open.
-
-November 2 clean native/helper validation passes 303 tests across 15 suites.
-Two earlier processes crashed inside native AVFoundation reader calls; isolated
-fixtures and the stable-source clean suite pass. The crash cause is unconfirmed
-and remains in release QA notes rather than being represented as a fixed defect.
-
-
-The November 3 [reader investigation](NATIVE-READER-INVESTIGATION.md) reproduces the
-previous crashes as overlapping reader cancellation/startup/sample operations.
-A shared serial lifecycle now covers export and standalone readers. Twenty
-reproducer runs and the full 307-test native/helper suite pass; actual native
-navigation and release acceptance remain separately tracked.
-
-
-November 4: the [running-app workflow and interface audit](MANUAL-WORKFLOW-AUDIT.md)
-completes the combined split/title/music-fade save/reopen/export flow and an
-independent multicam master-audio delivery. It fixes stale paused clock updates,
-cut-field teardown edits, disabled accessibility states and saved project names.
-Final native/helper validation passes 316 tests and the optimized build passes.
-Full keyboard/VoiceOver, failure coverage, installation, real-footage usability
-and M1 measurements remain open; no release or tag is created.
+Implemented controls and synthetic fixtures do not close these broad gates. The
+older planning percentage is historical and has not been reassessed. Historical
+implementation/validation records remain in PROGRESS.md and VERIFICATION.md.

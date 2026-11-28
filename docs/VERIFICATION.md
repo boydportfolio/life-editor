@@ -436,3 +436,60 @@ Running-app inspection verifies direct favorites/filter controls, fresh-property
 paste access, multi-key copy/delete/paste and track duplicate/undo. Pointer-drag
 automation failed intermittently; manual drag acceptance is not claimed. These
 are development checks on the available M4 Mac, not M1 or full usability acceptance.
+
+## November 27 — source library, retiming and settings
+
+The [workflow expansion checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md) records the
+supported scope and remaining product gates. Final native/helper command:
+
+```sh
+LIFE_HELPER_DIRECTORY="$PWD/.local-helpers" LIFE_RUN_MEDIA_INTEGRATION=1 scripts/test.sh --no-parallel
+```
+
+**406 tests across 15 suites pass in 57.230 seconds.** This run includes the final
+renderer pixel-budget guard and the independent-review regressions. An earlier
+complete run also passed 406 tests in 59.645 seconds before that guard.
+
+New evidence includes real WAV library import/save/collection/reopen/range
+placement, incompatible/locked/colliding/foreign drag rejection, stale clip-drag
+candidates and Escape, import-generation cleanup, source dependency clipboard
+remapping, audio loop sample continuity, exact reverse samples and continuous
+varispeed mapping, required-file collection/relink, sparse timestamp-gap
+cancellation, custom delivery dimensions/bitrates/frame clocks, and still-frame
+PNG agreement with composited preview pixels and destination preservation.
+Saved text-style tests preserve words/position/word timing/animation clocks and
+verify bounded persistent stores. Settings tests cover custom rates, presets,
+invalid dimensions, undo and project round-trip.
+
+The short half-second export fixture initially compared nominalFrameRate to
+23.976; twelve frames over a partial ending frame can report an average of 24.
+Compressed-reader output also includes codec/preroll markers that are unsuitable
+for a naive frame-interval assertion. The final test decodes frames, excludes
+empty sample markers and compares every adjacent presentation timestamp exactly
+to 1001/24000. The writer now explicitly uses the requested video media timescale.
+No tolerance was loosened to hide drift.
+
+Source builds use the installed supported macOS 15.5 SDK when available, honoring
+explicit SDKROOT and DEVELOPER_DIR overrides and Xcode-only installations. The
+current CLT 6.2.3/default SDK 26.2 combination failed existing Foundation APIs;
+no renderer API was weakened to accommodate that environment. A cancellation
+test now discards its CIImage within the Task so no non-Sendable image crosses the
+Task result boundary.
+
+An isolated ad-hoc inspection copy of the optimized app launches with bundle ID
+`org.lifeeditor.InspectionNov27`, leaving the existing running editor alone.
+Native window automation failed twice with `cgWindowNotFound`, including direct
+path selection. No fresh manual pointer, keyboard or VoiceOver acceptance is
+claimed. No screenshot was reconstructed or published. Automated AppKit/SwiftUI
+control renders remain component checks, not public product screenshots.
+
+Real speech, broad media/failure matrices, M1 16GB performance, complete
+accessibility and musician/student usability remain open. Current development is
+not a signed/notarized consumer release.
+
+Final optimized `scripts/build-app.sh` passes after the pixel-budget guard.
+`codesign --verify --strict 'dist/Life Editor.app'` passes; the bundled pinned-helper
+LGPL/configuration/system-linkage/inventory checks pass during the build.
+The two optional skipped tests are `driftSparseLongHeldBFrameRangeExportDiagnostic`
+and `generateRenderedProjectGallery`; they are not represented as executed.
+Hosted CI was not rerun: these commits are local and no push/tag/release was made.
