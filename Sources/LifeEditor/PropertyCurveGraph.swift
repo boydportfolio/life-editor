@@ -188,8 +188,6 @@ struct PropertyCurveGraph:View {
     }
     private func setInterpolation(_ mode:Interpolation){
         guard editable else{return}
-        store.beginGesture()
-        for id in selectedIDs{store.setPropertyInterpolation(target,pointID:id,curve:mode)}
-        store.endGesture()
+        store.setPropertyGraphInterpolation(target,ids:selectedIDs,mode:mode)
     }
 }

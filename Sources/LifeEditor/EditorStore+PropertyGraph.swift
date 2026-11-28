@@ -64,6 +64,20 @@ enum PropertyGraphEditing {
 }
 
 extension EditorStore {
+    @discardableResult func setPropertyGraphInterpolation(_ target:PropertyAnimation,ids:Set<UUID>,mode:Interpolation)->Bool {
+        do {
+            let validated=try proposePropertyGraphEdit(target,ids:ids,timeDelta:.zero,valueDelta:0)
+            var next=validated.document
+            guard let t=next.sequence.tracks.firstIndex(where:{$0.clips.contains{$0.id==validated.clipID}}),
+                  let c=next.sequence.tracks[t].clips.firstIndex(where:{$0.id==validated.clipID}),
+                  let a=next.sequence.tracks[t].clips[c].propertyAnimations?.firstIndex(where:{$0.identity==target.identity}) else{throw PropertyGraphError.unavailable}
+            for p in next.sequence.tracks[t].clips[c].propertyAnimations![a].points.indices where ids.contains(next.sequence.tracks[t].clips[c].propertyAnimations![a].points[p].id) {
+                next.sequence.tracks[t].clips[c].propertyAnimations![a].points[p].interpolation=mode
+            }
+            try next.validate()
+            return commitPropertyGraphEdit(.init(baseline:validated.baseline,document:next,clipID:validated.clipID,identity:validated.identity))
+        }catch{self.error=error.localizedDescription;return false}
+    }
     func proposePropertyGraphEdit(_ target:PropertyAnimation,ids:Set<UUID>,timeDelta:RationalTime,valueDelta:Double,
                                   baseline:ProjectDocument? = nil)throws->PropertyGraphProposal {
         let original=baseline ?? document

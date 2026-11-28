@@ -2,6 +2,7 @@ import Testing
 import AppKit
 import SwiftUI
 import LifeCore
+import Combine
 @testable import LifeEditor
 
 private func pgTime(_ value:Int64,_ scale:Int64=1)->RationalTime{.init(value:value,timescale:scale)}
@@ -62,6 +63,19 @@ private func pgTime(_ value:Int64,_ scale:Int64=1)->RationalTime{.init(value:val
     #expect(result.points[1].value==curve.points[1].value)
     #expect(result.points[0].time == .zero)
     #expect(result.evaluationOffset==pgTime(-1,2))
+}
+
+@MainActor @Test func propertyGraphGroupInterpolationPublishesOneEditAndPreservesHiddenKeys()throws {
+    let (store,curve)=graphFixture(),baseline=store.document
+    var publications=0
+    let observation=store.$document.dropFirst().sink{_ in publications+=1}
+    #expect(store.setPropertyGraphInterpolation(curve,ids:[curve.points[1].id,curve.points[2].id],mode:.linear))
+    #expect(publications==1)
+    let edited=try #require(store.selectedClip?.propertyAnimations?.first)
+    #expect(edited.points[1].interpolation == .linear && edited.points[2].interpolation == .linear)
+    #expect(edited.points[0]==curve.points[0] && edited.points[4]==curve.points[4])
+    store.undo();#expect(store.document==baseline)
+    withExtendedLifetime(observation){}
 }
 
 @MainActor @Test func propertyCurveGraphRendersBoundedPopoverAndGeometryMapsValues()throws {
