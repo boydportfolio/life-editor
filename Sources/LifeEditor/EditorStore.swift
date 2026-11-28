@@ -115,6 +115,15 @@ final class EditorStore: ObservableObject {
     @Published var samplingColor=false
     private var colorSampleAction:((RGBAColor)->Void)?
     private var videoOutput:AVPlayerItemVideoOutput?
+    var scopeRenderGeneration:Int{generation}
+    func captureVideoScopeFrame()->VideoScopeFrame? {
+        guard !preparing,let videoOutput else{return nil}
+        let time=playing ? player.currentTime():CMTime(value:playheadTime.value,timescale:CMTimeScale(clamping:playheadTime.timescale))
+        var actual=CMTime.invalid
+        guard time.isNumeric,let buffer=videoOutput.copyPixelBuffer(forItemTime:time,itemTimeForDisplay:&actual),actual.isNumeric,
+              abs(actual.seconds-time.seconds)<=document.sequence.settings.frameRate.frameDuration.seconds*1.5 else{return nil}
+        return .init(buffer:buffer,time:actual.seconds,generation:generation)
+    }
     @Published var safeGuideMode = SafeGuidePreferences.initialMode(in:.standard) {
         didSet {SafeGuidePreferences.remember(safeGuideMode,in:.standard)}
     }

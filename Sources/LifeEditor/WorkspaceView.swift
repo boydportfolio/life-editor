@@ -19,6 +19,7 @@ struct WorkspaceView: View {
     @State private var stickerPicker=false
     @State private var audioPage=0
     @State private var safeGuidePicker=false
+    @State private var scopes=false
     var body: some View {
         VStack(spacing:0) {
             toolbar
@@ -123,6 +124,7 @@ struct WorkspaceView: View {
                 icon("forward.frame", "Next frame · →") { store.step(1) }
                 Spacer()
                 CanvasPresetControls(store:store)
+                icon("chart.bar.xaxis","Video scopes",selected:scopes){scopes.toggle()}.popover(isPresented:$scopes){VideoScopesView(store:store)}
                 icon("viewfinder", "Safe guides · preview only", selected:store.safeAreas) { safeGuidePicker.toggle() }
                     .accessibilityValue(store.safeGuideMode.title)
                     .popover(isPresented:$safeGuidePicker) {SafeGuidePicker(mode:$store.safeGuideMode){safeGuidePicker=false}}
