@@ -132,7 +132,7 @@ extension RationalTime {
         let item = AVPlayerItem(asset: plan.composition)
         item.videoComposition = plan.video
         item.audioMix = plan.audio
-        audioPlans.setObject(AudioRoutingPlan(routes:plan.audioRoutes),forKey:item)
+        audioPlans.setObject(AudioRoutingPlan(routes:plan.audioRoutes,masterGainDB:MasterAudio.gainDB(in:snapshot.document.sequence.settings)),forKey:item)
         retainCacheLease(CacheLease(plan.cacheURLs), on: item)
         _ = try? CacheStorage().cleanup(protectedURLs: Set(snapshot.document.assets.flatMap { [$0.url, $0.preparedURL].compactMap { $0 } }))
         return PreparedPlayback(playerItem: item, usesProxies: !proxies.isEmpty)
@@ -223,7 +223,7 @@ extension RationalTime {
     /// Session-local audio override. Nil restores stored decisions; exports never use this override.
     public func auditionAudio(assetID:UUID?,on item:AVPlayerItem) {
         guard let plan=audioPlans.object(forKey:item) else {return}
-        item.audioMix=Self.audioMix(routes:plan.routes,override:assetID)
+        item.audioMix=Self.audioMix(routes:plan.routes,masterGainDB:plan.masterGainDB,override:assetID)
     }
 
     private struct AudioRoute {
@@ -231,9 +231,10 @@ extension RationalTime {
     }
     private final class AudioRoutingPlan:NSObject {
         let routes:[AudioRoute]
-        init(routes:[AudioRoute]) {self.routes=routes}
+        let masterGainDB:Double
+        init(routes:[AudioRoute],masterGainDB:Double) {self.routes=routes;self.masterGainDB=masterGainDB}
     }
-    private static func audioMix(routes:[AudioRoute],override:UUID? = nil)->AVMutableAudioMix {
+    private static func audioMix(routes:[AudioRoute],masterGainDB:Double,override:UUID? = nil)->AVMutableAudioMix {
         let mix=AVMutableAudioMix()
         mix.inputParameters=routes.map {route in
             let input=AVMutableAudioMixInputParameters();input.trackID=route.trackID
@@ -242,7 +243,11 @@ extension RationalTime {
             if route.group == nil {enabled=true}
             else if let override {enabled=route.candidate && route.assetID==override}
             else {enabled = !route.candidate}
-            if enabled {applyEnvelope(route.envelope,to:input,start:route.clip.start,duration:route.clip.duration)}
+            if enabled {
+                var envelope=route.envelope
+                envelope.baseValue*=pow(10,masterGainDB/20)
+                applyEnvelope(envelope,to:input,start:route.clip.start,duration:route.clip.duration)
+            }
             else {input.setVolume(0,at:.zero)}
             return input
         }
@@ -461,7 +466,7 @@ extension RationalTime {
         video.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
         video.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         video.instructions = [RenderInstruction(timeRange: CMTimeRange(start: .zero, duration: end), layers: layers, transitions: transitions)]
-        let audio = Self.audioMix(routes:audioRoutes)
+        let audio = Self.audioMix(routes:audioRoutes,masterGainDB:MasterAudio.gainDB(in:settings))
         return Compilation(composition: composition, video: video, audio: audio, cacheURLs: cacheURLs, cacheLease: CacheLease(cacheURLs),audioRoutes:audioRoutes)
     }
 

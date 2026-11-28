@@ -107,7 +107,9 @@ public struct ProjectSettings: Codable, Equatable, Sendable {
     /// Nil in legacy projects: the first video supplies the initial canvas.
     public var canvasIsExplicit: Bool?
     public var frameRateIsExplicit: Bool?
-    public init(width: Int = 1920, height: Int = 1080, frameRate: FrameRate = .init(), audioSampleRate: Int = 48000, canvasIsExplicit: Bool? = nil, frameRateIsExplicit: Bool? = nil) { self.width=width; self.height=height; self.frameRate=frameRate; self.audioSampleRate=audioSampleRate; self.canvasIsExplicit=canvasIsExplicit; self.frameRateIsExplicit=frameRateIsExplicit }
+    /// Nil is legacy unity output. Positive gain is intentionally unsupported.
+    public var masterGainDB:Double?
+    public init(width: Int = 1920, height: Int = 1080, frameRate: FrameRate = .init(), audioSampleRate: Int = 48000, canvasIsExplicit: Bool? = nil, frameRateIsExplicit: Bool? = nil, masterGainDB:Double? = nil) { self.width=width; self.height=height; self.frameRate=frameRate; self.audioSampleRate=audioSampleRate; self.canvasIsExplicit=canvasIsExplicit; self.frameRateIsExplicit=frameRateIsExplicit;self.masterGainDB=masterGainDB }
 }
 public struct MusicalGrid: Codable, Equatable, Sendable {
     public var bpm: Double; public var offset: RationalTime; public var beatsPerBar: Int; public var subdivision: Int
@@ -124,7 +126,7 @@ public struct Sequence: Codable, Equatable, Sendable {
     public var duration: RationalTime { tracks.flatMap(\.clips).map(\.end).max() ?? .zero }
 }
 public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
-    public static let currentVersion = 12
+    public static let currentVersion = 13
     public var version: Int; public var id: UUID; public var name: String; public var sequence: Sequence; public var assets: [MediaAsset]
     /// Optional organization and source selections; does not change timeline rendering.
     public var library: MediaLibrary?
@@ -139,6 +141,7 @@ public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
         try library?.validate(assets:assets)
         try DerivedMediaEditing.validate(in:self)
         let settings=sequence.settings
+        if let master=settings.masterGainDB {guard master.isFinite,MasterAudio.gainRange.contains(master) else{throw MasterAudioError.invalidGain}}
         guard (1...16384).contains(settings.width), (1...16384).contains(settings.height),
               (1...240000).contains(settings.frameRate.numerator), (1...1001).contains(settings.frameRate.denominator),
               Double(settings.frameRate.numerator)/Double(settings.frameRate.denominator) <= 240,

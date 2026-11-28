@@ -14,6 +14,7 @@ struct AudioControls:View {
     }
     var body:some View {
         VStack(alignment:.leading,spacing:12){
+            MasterAudioControls(store:store)
             HStack{
                 if store.measuringAudio{ProgressView().controlSize(.small);Button("Cancel",action:store.cancelAudioMeasurement)}
                 else{Button("Measure",action:store.measureAudio).help("Measure sequence audio")}
@@ -54,5 +55,84 @@ struct AudioControls:View {
         HStack{Text(label).frame(width:12);GeometryReader{geometry in
             ZStack(alignment:.leading){Capsule().fill(.white.opacity(0.08));Capsule().fill(db>=0 ? Color.red:Color.accentColor).frame(width:geometry.size.width*(db.isFinite ? min(1,max(0,(db+60)/60)):0))}
         }.frame(height:6);Text(db.isNaN ? "—":(db.isFinite ? String(format:"%.1f",db):"−∞")).monospacedDigit().frame(width:36)}.accessibilityElement(children:.ignore).help("Mix sample peak · dBFS").accessibilityLabel(label == "L" ? "Mix left sample peak":"Mix right sample peak").accessibilityValue(db.isNaN ? "Unavailable":(db.isFinite ? String(format:"%.1f decibels",db):"Silence"))
+    }
+}
+
+private struct MasterAudioControls:View {
+    @ObservedObject var store:EditorStore
+    @State private var showLoudness=false
+    @State private var target = -14.0
+    @State private var peakCeiling = -1.0
+    @State private var preserveHeadroom=true
+    @State private var measuring=false
+    @State private var progress=0.0
+    @State private var suggestion:MasterLoudnessSuggestion?
+    @State private var baseline:ProjectDocument?
+    @State private var job:Task<Void,Never>?
+    @State private var message:String?
+    private var editable:Bool {store.placementProposal==nil && !(store.playing && store.switchArmed)}
+    var body:some View {
+        VStack(spacing:6){
+            HStack {
+                Text("Master")
+                Spacer()
+                TextField("dB",value:Binding(get:{store.masterGainDB},set:{store.setMasterGain($0)}),format:.number.precision(.fractionLength(1)))
+                    .textFieldStyle(.roundedBorder).frame(width:60).accessibilityLabel("Master output attenuation in decibels")
+                Text("dB").foregroundStyle(.secondary)
+                Button{showLoudness=true}label:{Image(systemName:"waveform.path").frame(width:26,height:26)}
+                    .buttonStyle(.plain).help("Match master loudness").accessibilityLabel("Match master loudness")
+                Button{store.setMasterGain(0)}label:{Image(systemName:"arrow.counterclockwise").frame(width:26,height:26)}
+                    .buttonStyle(.plain).help("Reset master output to unity").accessibilityLabel("Reset master output")
+            }
+            Slider(value:Binding(get:{store.masterGainDB},set:{store.setMasterGain($0)}),in:MasterAudio.gainRange,onEditingChanged:{active in if active{store.beginGesture()}else{store.endGesture()}})
+                .accessibilityLabel("Master output attenuation")
+        }.disabled(!editable)
+            .popover(isPresented:$showLoudness){loudnessPopover}
+            .onChange(of:showLoudness){_,presented in if !presented{cancel()}}
+            .onChange(of:store.document){_,_ in cancel();suggestion=nil;baseline=nil}
+            .onDisappear{cancel()}
+    }
+    private var loudnessPopover:some View {
+        VStack(alignment:.leading,spacing:12){
+            HStack{Text("Master Loudness").font(.headline);Spacer();Button{showLoudness=false;cancel()}label:{Image(systemName:"xmark")}.buttonStyle(.plain).accessibilityLabel("Close master loudness")}
+            HStack{Text("Target");Spacer();Picker("Loudness target",selection:$target){ForEach([-9.0,-14,-16,-18,-20,-23,-24],id:\.self){Text("\(Int($0)) LUFS").tag($0)}}.labelsHidden().frame(width:130)}
+            Toggle("Preserve sample-peak headroom",isOn:$preserveHeadroom)
+            if preserveHeadroom {HStack{Text("Ceiling");Spacer();Picker("Sample-peak ceiling",selection:$peakCeiling){ForEach([-0.1,-1.0,-2,-3,-6],id:\.self){Text(String(format:"%.1f dBFS",$0)).tag($0)}}.labelsHidden().frame(width:130)}}
+            Text("Saved master attenuation · −60 to 0 dB. No boost above unity or true-peak limiting.").font(.caption).foregroundStyle(.secondary)
+            if measuring {ProgressView(value:progress);Button("Cancel",action:cancel)}
+            else if let suggestion {
+                LabeledContent("Master"){Text(String(format:"%.1f dB",suggestion.resultingGainDB)).monospacedDigit()}
+                LabeledContent("Expected loudness"){Text(String(format:"%.1f LUFS",suggestion.expectedLUFS)).monospacedDigit()}
+                LabeledContent("Expected sample peak"){Text(String(format:"%.1f dBFS",suggestion.expectedPeakDBFS)).monospacedDigit().foregroundStyle(suggestion.expectedPeakDBFS>=0 ? .red:.primary)}
+                if suggestion.limitedByGainRange {Text("Target exceeds the available master gain range.").font(.caption).foregroundStyle(.secondary)}
+                if suggestion.limitedByPeak {Text("Sample-peak headroom limits the loudness change.").font(.caption).foregroundStyle(.secondary)}
+                if let ceiling=suggestion.peakCeilingDBFS,suggestion.expectedPeakDBFS>ceiling+0.001 {Text("The sample-peak ceiling cannot be reached within the available attenuation.").font(.caption).foregroundStyle(.orange)}
+                HStack{Button("Measure Again",action:measure);Spacer();Button("Apply"){
+                    guard let baseline else{return}
+                    if store.applyMasterLoudness(suggestion,baseline:baseline){self.suggestion=nil;self.baseline=nil;showLoudness=false}
+                }.disabled(!editable || baseline != store.document)}
+            }else{Button("Measure Mix",action:measure).disabled(!editable || store.document.sequence.duration == .zero)}
+            if let message{Text(message).font(.caption).foregroundStyle(.secondary)}
+        }.padding(16).frame(width:340)
+            .onChange(of:target){_,_ in invalidate()}
+            .onChange(of:peakCeiling){_,_ in invalidate()}
+            .onChange(of:preserveHeadroom){_,_ in invalidate()}
+    }
+    private func cancel(){job?.cancel();job=nil;measuring=false}
+    private func invalidate(){cancel();suggestion=nil;baseline=nil;message=nil}
+    private func measure(){
+        invalidate()
+        let snapshot=ProjectSnapshot(document:store.document),requestedTarget=target,requestedCeiling=peakCeiling,requestedHeadroom=preserveHeadroom
+        measuring=true;progress=0
+        job=Task{@MainActor in
+            defer{if !Task.isCancelled{measuring=false;job=nil}}
+            do {
+                let measurement=try await store.media.measure(snapshot,progress:{progress=$0})
+                try Task.checkCancellation()
+                guard store.document==snapshot.document else{throw MasterAudioError.stale}
+                let result=try MasterAudio.loudnessSuggestion(measurement:measurement,currentGainDB:MasterAudio.gainDB(in:snapshot.document.sequence.settings),targetLUFS:requestedTarget,preserveHeadroom:requestedHeadroom,peakCeilingDBFS:requestedCeiling)
+                baseline=snapshot.document;suggestion=result
+            }catch is CancellationError{}catch{message=error.localizedDescription}
+        }
     }
 }
