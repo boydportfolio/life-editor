@@ -3,8 +3,30 @@ import AppKit
 
 @MainActor final class EditorAppDelegate: NSObject, NSApplicationDelegate {
     weak var store: EditorStore?
+    var queue:BatchExportQueue = .shared
+    var confirmExportQuit:()->Bool = {
+        let alert=NSAlert();alert.messageText="Exports are still running."
+        alert.informativeText="Keep exporting, or cancel the unfinished exports and quit after their temporary files are cleaned up."
+        alert.addButton(withTitle:"Keep Exporting");alert.addButton(withTitle:"Cancel Exports and Quit")
+        return alert.runModal() == .alertSecondButtonReturn
+    }
+    var terminationReply:(Bool)->Void = {NSApp.reply(toApplicationShouldTerminate:$0)}
+    private var shutdownTask:Task<Void,Never>?
     func applicationShouldTerminate(_ sender:NSApplication) -> NSApplication.TerminateReply {
-        store?.confirmDiscard() == false ? .terminateCancel : .terminateNow
+        if shutdownTask != nil{return .terminateLater}
+        guard store?.confirmDiscard() != false else{return .terminateCancel}
+        guard queue.hasWork || store?.exporting == true || store?.exportingFrame == true else{return .terminateNow}
+        guard confirmExportQuit() else{return .terminateCancel}
+        store?.stopPlayback()
+        store?.terminating=true
+        queue.cancelAll();store?.cancelExport();store?.cancelFrameExport()
+        shutdownTask=Task{@MainActor in
+            await queue.cancelAllAndWait(keepAdmissionClosed:true)
+            await store?.cancelExportsAndWait()
+            terminationReply(true)
+            shutdownTask=nil
+        }
+        return .terminateLater
     }
 }
 

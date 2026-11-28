@@ -79,6 +79,7 @@ struct WorkspaceView: View {
             Spacer()
             if let failure=store.autosaveError{icon("externaldrive.badge.exclamationmark","Autosave failed"){store.error=failure}}
             if store.transcribing{ProgressView().controlSize(.small).accessibilityLabel("Transcribing on device");icon("xmark","Cancel transcription",action:store.cancelTranscription)}
+            if store.exportingFrame{ProgressView().controlSize(.small).accessibilityLabel("Exporting frame");icon("xmark","Cancel frame export",action:store.cancelFrameExport)}
             if store.busy {ProgressView(value:store.importProgress).frame(width:50).accessibilityLabel("Preparing media");icon("xmark","Cancel import"){store.cancelImport()}}
             if store.exporting {
                 ProgressView().controlSize(.small).accessibilityLabel("Exporting")

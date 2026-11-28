@@ -87,6 +87,9 @@ final class EditorStore: ObservableObject {
     @Published var importProgress:Double=0
     var importTask:Task<Void,Never>?
     @Published var exporting = false
+    @Published var exportingFrame=false
+    @Published var terminating=false
+    var frameExportTask:Task<Void,Never>?
     @Published var showExport=false
     @Published var exportProgress:Double=0
     @Published var preparing=false
@@ -199,14 +202,15 @@ final class EditorStore: ObservableObject {
         catch{metronomeEnabled=false;self.error="Audio monitoring is unavailable. The project audio is unchanged."}
     }
     var selectedClip: Clip? { document.sequence.tracks.flatMap(\.clips).first { $0.id == selection } }
-    var canUndo: Bool { placementProposal != nil || editor.canUndo }
-    var canRedo: Bool { placementProposal == nil && editor.canRedo }
+    var canUndo: Bool { !terminating && (placementProposal != nil || editor.canUndo) }
+    var canRedo: Bool { !terminating && placementProposal == nil && editor.canRedo }
     func time(_ seconds: Double, audio: Bool = false) -> RationalTime {
         let bounded = seconds.isFinite ? min(86400,max(0,seconds)) : 0
         let raw = RationalTime(value: Int64((bounded * 48000).rounded()), timescale: 48000)
         return audio ? raw : document.sequence.settings.frameRate.quantized(raw)
     }
     func apply(_ command: EditCommand) {
+        guard !terminating else{error="The editor is finishing export cleanup before quitting.";return}
         do { if placementProposal != nil{error="Apply or cancel the placement preview first.";return};if recordingPass {error="Stop the switching pass before editing clips.";return}; try editor.perform(command); changed() } catch { self.error = Self.message(error) }
     }
     func replace(_ new: ProjectDocument) { apply(.replace(new)) }
@@ -230,8 +234,8 @@ final class EditorStore: ObservableObject {
         audioMeasurementTask?.cancel(); measuringAudio=false; audioMeasurement=nil; audioMeters=[];normalization=nil;normalizationClip=nil
         document = editor.document; reconcileAutomationSelection(); dirty = true; MediaBookmarks().remember(document); scheduleRecovery(); rebuild()
     }
-    func undo() { if placementProposal != nil{cancelPlacement();return};editor.undo(); changed() }
-    func redo() { if placementProposal != nil{cancelPlacement();return};editor.redo(); changed() }
+    func undo() { guard !terminating else{return};if placementProposal != nil{cancelPlacement();return};editor.undo(); changed() }
+    func redo() { guard !terminating else{return};if placementProposal != nil{cancelPlacement();return};editor.redo(); changed() }
     func rebuild(preview:ProjectDocument? = nil,synchronization:Bool=true) {
         invalidatePlaybackMeter()
         refreshCameraAudio()
@@ -276,6 +280,7 @@ final class EditorStore: ObservableObject {
         player.seek(to:CMTime(value:position.value,timescale:CMTimeScale(position.timescale)),toleranceBefore:.zero,toleranceAfter:.zero)
     }
     func togglePlayback() {
+        guard !terminating else{return}
         if playing { stopPlayback();return }
         if playhead >= playbackDocument.sequence.duration.seconds { seek(0) }
         if switchArmed && document.sequence.multicamGroups.last != nil {
@@ -308,7 +313,7 @@ final class EditorStore: ObservableObject {
     func importMedia() { chooseMediaImport(toTimeline: !EditorPreferences.libraryOnlyImport()) }
     func importMediaToLibrary() { chooseMediaImport(toTimeline: false) }
     private func chooseMediaImport(toTimeline: Bool) {
-        guard !busy, placementProposal == nil, !(playing && switchArmed) else { return }
+        guard !terminating,!busy, placementProposal == nil, !(playing && switchArmed) else { return }
         let picker = NSOpenPanel(); picker.allowsMultipleSelection = true
         picker.allowedContentTypes = [.movie, .audio, .image]; picker.allowsOtherFileTypes = true
         guard picker.runModal() == .OK else { return }
@@ -593,6 +598,7 @@ final class EditorStore: ObservableObject {
         cancelAudioMeasurement();audioMeasurement=nil;audioMeters=[];playbackMeterClipped=false;invalidatePlaybackMeter();stopPlayback();switchArmed=false;auditionAngle=nil;cameraPlayers.values.forEach{$0.pause()};cameraPlayers.removeAll();angleProxyTasks.values.forEach{$0.cancel()};angleProxyTasks.removeAll();cameraPage=0;analysisTask?.cancel();syncTask?.cancel();syncGeneration+=1;syncBaseline=nil;syncReferenceID=nil;syncCandidates=[];syncPreviewing=false;previewDocument=nil;importTask?.cancel();cancelTranscription();analysisConfidence=nil;recoveryTask?.cancel()
     }
     func newProject() {
+        guard !terminating else{return}
         guard confirmDiscard() else { return }
         resetSession()
         projectGeneration += 1
@@ -604,6 +610,7 @@ final class EditorStore: ObservableObject {
         switch alert.runModal() { case .alertFirstButtonReturn: return save(); case .alertThirdButtonReturn: return true; default: return false }
     }
     func openProject(_ url: URL? = nil) {
+        guard !terminating else{return}
         guard confirmDiscard() else { return }
         var destination = url
         if destination == nil {
@@ -620,8 +627,9 @@ final class EditorStore: ObservableObject {
         } catch { self.error = Self.message(error) }
     }
     var recentProjects:[URL]{NSDocumentController.shared.recentDocumentURLs}
-    var canRevert:Bool{projectURL != nil && dirty}
+    var canRevert:Bool{!terminating && projectURL != nil && dirty}
     func revertProject(){
+        guard !terminating else{return}
         guard let url=projectURL else{return}
         let alert=NSAlert();alert.messageText="Revert to the saved project?";alert.informativeText="Unsaved changes will be discarded.";alert.addButton(withTitle:"Revert");alert.addButton(withTitle:"Cancel")
         guard alert.runModal()==NSApplication.ModalResponse.alertFirstButtonReturn else{return}
@@ -631,6 +639,7 @@ final class EditorStore: ObservableObject {
         }catch{self.error=Self.message(error)}
     }
     func duplicateProject(){
+        guard !terminating else{return}
         var copy=document;copy.id=UUID();copy.name+=" Copy"
         resetSession();projectGeneration+=1;editor=ProjectEditor(document:copy);document=copy;projectURL=nil;dirty=true;selection=nil;seek(0);rebuild();scheduleRecovery()
     }
@@ -735,6 +744,7 @@ final class EditorStore: ObservableObject {
 
     func exportMovie(){showExport=true}
     func beginExport(options:ExportOptions) {
+        guard !terminating,!exporting else{return}
         let picker = NSSavePanel(); picker.allowedContentTypes = [.init(filenameExtension:options.format.fileExtension) ?? .data]; picker.nameFieldStringValue = "\(projectDisplayName).\(options.format.fileExtension)"
         guard picker.runModal() == .OK, let url = picker.url else { return }
         let snapshot = ProjectSnapshot(document: document); exportProgress=0;exporting = true
@@ -744,6 +754,12 @@ final class EditorStore: ObservableObject {
         }
     }
     func cancelExport() { exportTask?.cancel() }
+    func cancelFrameExport(){frameExportTask?.cancel()}
+    func cancelExportsAndWait()async {
+        let video=exportTask,frame=frameExportTask
+        video?.cancel();frame?.cancel()
+        await video?.value;await frame?.value
+    }
     func setGrid(_ update:(inout MusicalGrid)->Void) {
         gridMode = .beats
         var next=document
@@ -1014,6 +1030,7 @@ final class EditorStore: ObservableObject {
         }
     }
     func chooseAngle(_ assetID:UUID){
+        guard !terminating else{return}
         guard let asset=document.assets.first(where:{$0.id==assetID}),angleAvailable(asset) else{return}
         auditionAngle=assetID
         if let item=player.currentItem{
@@ -1038,6 +1055,7 @@ final class EditorStore: ObservableObject {
     }
     func findRecovery(){recoverable=RecoveryStore().recoverableProjects()}
     func restoreRecovery(_ snapshot:ProjectDocument){
+        guard !terminating else{return}
         guard confirmDiscard() else{return}
         resetSession();projectGeneration+=1
         editor=ProjectEditor(document:MediaBookmarks().resolve(snapshot));document=editor.document;dirty=true;projectURL=nil;selection=nil;seek(0);rebuild()

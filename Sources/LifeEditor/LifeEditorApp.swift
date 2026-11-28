@@ -6,6 +6,7 @@ struct LifeEditorApp: App {
     @NSApplicationDelegateAdaptor(EditorAppDelegate.self) private var appDelegate
     @StateObject private var store = EditorStore()
     @State private var showProjectSettings=false
+    @State private var showBatchExport=false
     var body: some Scene {
         Window("Life Editor", id:"main") {
             WorkspaceView(store: store)
@@ -13,6 +14,7 @@ struct LifeEditorApp: App {
                 .preferredColorScheme(.dark)
                 .background(WindowGuard(store:store))
                 .sheet(isPresented:$showProjectSettings){ProjectSettingsControls(store:store)}
+                .sheet(isPresented:$showBatchExport){BatchExportSheet(store:store)}
                 .onAppear { appDelegate.store = store;store.findRecovery() }
                 .onOpenURL { store.openProject($0) }
         }
@@ -33,6 +35,7 @@ struct LifeEditorApp: App {
                 Button("Save As…") { store.save(as:true) }.keyboardShortcut("s",modifiers:[.command,.shift])
                 Button("Project Settings…"){showProjectSettings=true}.keyboardShortcut(",",modifiers:[.command,.shift])
                 Button("Export…"){store.exportMovie()}.keyboardShortcut("e").disabled(store.document.sequence.duration == .zero)
+                Button("Batch Export…"){showBatchExport=true}.keyboardShortcut("e",modifiers:[.command,.shift]).disabled(store.terminating)
                 Button("Duplicate",action:store.duplicateProject)
                 Button("Revert to Saved",action:store.revertProject).disabled(!store.canRevert)
                 Button("Collect Media…"){store.collectMedia()}
