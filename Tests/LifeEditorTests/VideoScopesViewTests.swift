@@ -50,3 +50,22 @@ import LifeCore
     #expect(host.fittingSize.width<=530 && host.fittingSize.height<=340)
     #expect(store.document==baseline)
 }
+
+@MainActor @Test func videoScopeMonitorRejectsObsoleteFramesAndRestartsImmediately()async {
+    func current(_ generation:Int=3,_ time:Double=1,_ preparing:Bool=false,_ hasItem:Bool=true)->Bool {
+        VideoScopeMonitor.isCurrent(frameGeneration:generation,frameTime:time,generation:3,position:1,frameDuration:1/30,preparing:preparing,hasItem:hasItem)
+    }
+    #expect(current())
+    #expect(!current(2))
+    #expect(!current(3,1.2))
+    #expect(!current(3,1,true))
+    #expect(!current(3,1,false,false))
+    #expect(!current(3,.nan))
+    let store=EditorStore(),monitor=VideoScopeMonitor()
+    monitor.start(store:store);monitor.stop();monitor.start(store:store)
+    #expect(monitor.isMonitoring)
+    for _ in 0..<10{await Task.yield()}
+    #expect(monitor.isMonitoring) // Old task cleanup must not clear the replacement.
+    monitor.stop()
+    #expect(!monitor.isMonitoring && !monitor.available)
+}

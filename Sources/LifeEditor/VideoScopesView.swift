@@ -61,24 +61,35 @@ enum VideoScopeRaster {
     @Published private(set) var display:VideoScopeDisplay?
     @Published private(set) var available=false
     private var job:Task<Void,Never>?
+    private var runID:UUID?
+    var isMonitoring:Bool{job != nil}
+    static func isCurrent(frameGeneration:Int,frameTime:Double,generation:Int,position:Double,frameDuration:Double,preparing:Bool,hasItem:Bool)->Bool {
+        !preparing && hasItem && frameGeneration==generation && position.isFinite && frameTime.isFinite && frameDuration.isFinite && frameDuration>0 && abs(frameTime-position)<=frameDuration*1.5
+    }
+    private func isCurrent(_ display:VideoScopeDisplay,store:EditorStore)->Bool {
+        let position=store.playing ? store.player.currentTime().seconds:store.playheadTime.seconds
+        return Self.isCurrent(frameGeneration:display.generation,frameTime:display.time,generation:store.scopeRenderGeneration,position:position,frameDuration:store.document.sequence.settings.frameRate.frameDuration.seconds,preparing:store.preparing,hasItem:store.player.currentItem != nil)
+    }
     func start(store:EditorStore){
         guard job==nil else{return}
+        let identity=UUID();runID=identity
         job=Task{@MainActor in
-            defer{job=nil}
+            defer{if runID==identity{job=nil;runID=nil}}
             while !Task.isCancelled {
                 if let frame=store.captureVideoScopeFrame() {
                     let decode=Task.detached(priority:.utility){try VideoScopeRaster.sample(frame)}
                     let result=try? await withTaskCancellationHandler{try await decode.value}onCancel:{decode.cancel()}
-                    if !Task.isCancelled{display=result;available=result != nil}
-                }else if let previous=display,!store.preparing,store.player.currentItem != nil {
-                    let position=store.playing ? store.player.currentTime().seconds:store.playheadTime.seconds
-                    available=previous.generation==store.scopeRenderGeneration && abs(previous.time-position)<=store.document.sequence.settings.frameRate.frameDuration.seconds*1.5
+                    if !Task.isCancelled,runID==identity{
+                        if let result,isCurrent(result,store:store){display=result;available=true}else{available=false}
+                    }
+                }else if let previous=display {
+                    available=isCurrent(previous,store:store)
                 }else{available=false}
                 do{try await Task.sleep(for:.milliseconds(500))}catch{break}
             }
         }
     }
-    func stop(){job?.cancel()}
+    func stop(){job?.cancel();job=nil;runID=nil;available=false}
 }
 
 struct VideoScopesView:View {
