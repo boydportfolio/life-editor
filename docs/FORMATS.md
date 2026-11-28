@@ -27,3 +27,22 @@ The full requested import matrix, mixed-rate/VFR timestamp mapping, camera
 metadata, HDR tone mapping, long recordings and corrupt/disconnected-drive cases
 still need broader fixtures. DRM and proprietary camera RAW are unsupported.
 HDR export is outside initial scope. No universal format support is claimed.
+
+
+## Prepared audio edits
+
+Audio reverse and continuous varispeed ramps decode to bounded 48 kHz stereo PCM
+blocks and write a required WAV intermediate. Imported audio and detached
+video-backed audio are supported; the actual stream must contain decodable audio.
+Rates range from 0.25× to 4× with a source window up to one hour. Pitch follows
+the ramp. These are audio operations, not video reverse or optical-flow retiming.
+
+The source asset, exact window and operation remain in schema 12. Collected
+projects carry originals and prepared files together; generic original relinking
+cannot replace a prepared edit. Explicit prepared-audio relinking checks type and
+duration. Current preparation rejects linked/grouped/multicam clips, source
+markers and source-clock effects/animation rather than silently changing them.
+
+Native checks cover decoded reverse/ramp samples, save/collection/reopen/export,
+source preservation and cancellation cleanup. The broader format matrix above
+remains open.

@@ -22,10 +22,24 @@ public struct ExportOptions: Sendable {
     public var rangeDuration: RationalTime?
     /// Draw caption tracks into video. SRT sidecars and the saved project are unchanged.
     public var burnInCaptions: Bool
+    /// Nil uses the automatic codec-specific rate. ProRes ignores video bitrate.
+    public var videoBitRate: Int?
+    public var audioBitRate: Int
     public init(format: ExportFormat = .h264, width: Int? = nil, height: Int? = nil,
-                frameRate: FrameRate? = nil, rangeStart: RationalTime? = nil, rangeDuration: RationalTime? = nil, burnInCaptions: Bool = true) {
+                frameRate: FrameRate? = nil, rangeStart: RationalTime? = nil, rangeDuration: RationalTime? = nil, burnInCaptions: Bool = true, videoBitRate: Int? = nil, audioBitRate: Int = 192000) {
         self.format = format; self.width = width; self.height = height; self.frameRate = frameRate
         self.rangeStart = rangeStart; self.rangeDuration = rangeDuration; self.burnInCaptions = burnInCaptions
+        self.videoBitRate=videoBitRate;self.audioBitRate=audioBitRate
+    }
+    public func validate() throws {
+        if let videoBitRate,!(100_000...1_000_000_000).contains(videoBitRate){throw MediaError.invalidRange("Video bitrate must be between 0.1 and 1,000 Mbps.")}
+        guard (64_000...512_000).contains(audioBitRate) else{throw MediaError.invalidRange("AAC audio bitrate must be between 64 and 512 kbps.")}
+        for dimension in [width,height].compactMap({$0}) {
+            guard (2...16384).contains(dimension),dimension%2==0 else{throw MediaError.invalidRange("Custom video dimensions must be even and between 2 and 16,384 pixels.")}
+        }
+        if let frameRate {
+            guard (1...240000).contains(frameRate.numerator),(1...1001).contains(frameRate.denominator),Double(frameRate.numerator)/Double(frameRate.denominator)<=240 else{throw MediaError.invalidRange("Invalid export frame rate.")}
+        }
     }
     func applying(to original:ProjectDocument)->ProjectDocument {
         var document=original
@@ -131,6 +145,7 @@ enum ReaderWriterExport {
     private static func perform(_ plan:ExportRenderPlan,to url:URL,options:ExportOptions,
                                 progress:(@MainActor @Sendable (Double)->Void)?,diagnostics:NativeReaderDiagnostics)async throws{
         try Task.checkCancellation()
+        try options.validate()
         let duration = try await plan.composition.load(.duration)
         let start = options.rangeStart?.cmTime ?? .zero
         let length = options.rangeDuration?.cmTime ?? CMTimeSubtract(duration, start)
@@ -159,10 +174,13 @@ enum ReaderWriterExport {
                     AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]]
             if options.format != .proRes {
                 settings[AVVideoCompressionPropertiesKey] = [AVVideoAverageBitRateKey:
-                    max(500_000, Int(plan.video.renderSize.width * plan.video.renderSize.height * (options.format == .hevc ? 4 : 6)))]
+                    options.videoBitRate ?? max(500_000, Int(plan.video.renderSize.width * plan.video.renderSize.height * (options.format == .hevc ? 4 : 6)))]
             }
             guard writer.canApply(outputSettings: settings, forMediaType: .video) else { throw MediaError.exportUnavailable }
             let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+            // Preserve rational frame timestamps rather than letting the writer
+            // choose a convenient time scale (which can round NTSC intervals).
+            input.mediaTimeScale = plan.video.frameDuration.timescale
             input.expectsMediaDataInRealTime = false
             guard reader.canAdd(output), writer.canAdd(input) else { throw MediaError.exportUnavailable }
             reader.add(output); writer.add(input); streams.append(.init(output: output, input: input,kind:"video"))
@@ -182,7 +200,7 @@ enum ReaderWriterExport {
                 settings[AVLinearPCMBitDepthKey] = 16; settings[AVLinearPCMIsFloatKey] = false
                 settings[AVLinearPCMIsBigEndianKey] = options.format == .aiff
                 settings[AVLinearPCMIsNonInterleaved] = false
-            } else { settings[AVEncoderBitRateKey] = 192000 }
+            } else { settings[AVEncoderBitRateKey] = options.audioBitRate }
             guard writer.canApply(outputSettings: settings, forMediaType: .audio) else { throw MediaError.exportUnavailable }
             let input = AVAssetWriterInput(mediaType: .audio, outputSettings: settings)
             input.expectsMediaDataInRealTime = false

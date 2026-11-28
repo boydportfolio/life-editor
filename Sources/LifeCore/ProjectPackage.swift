@@ -31,7 +31,26 @@ public enum ProjectPackage {
         guard url.isFileURL, FileManager.default.fileExists(atPath:url.path) else { throw PackageError.missingAsset(assetID) }
         var result=document
         guard let i=result.assets.firstIndex(where: { $0.id == assetID }) else { throw PackageError.missingAsset(assetID) }
-        result.assets[i].url=url; result.assets[i].preparedURL=nil; try result.validate(); return result
+        if result.assets[i].derivation != nil {
+            throw DerivedMediaError.missingPreparation
+        } else {
+            result.assets[i].url=url; result.assets[i].preparedURL=nil
+            // Derived recipes retain provenance when their original is explicitly relinked.
+            for index in result.assets.indices where result.assets[index].derivation?.sourceAssetID==assetID {result.assets[index].url=url}
+        }
+        try result.validate(); return result
+    }
+    /// Explicit prepared-media relink after probing the selected file. Original
+    /// provenance and the recipe remain unchanged; duration must match one sample.
+    public static func relinkingPrepared(_ document:ProjectDocument,assetID:UUID,to url:URL,
+                                         kind:AssetKind,duration:RationalTime)throws->ProjectDocument {
+        guard url.isFileURL,FileManager.default.fileExists(atPath:url.path),kind == .audio,
+              let index=document.assets.firstIndex(where:{$0.id==assetID}),
+              document.assets[index].derivation != nil else{throw DerivedMediaError.missingPreparation}
+        let difference=try duration.checkedSubtracting(document.assets[index].duration)
+        guard abs(difference.seconds)<=1.0/48000 else{throw DerivedMediaError.missingPreparation}
+        var result=document;result.assets[index].preparedURL=url
+        try result.validate();return result
     }
     /// Creates a new portable package. Originals and an existing destination are never replaced.
     public static func collect(_ document: ProjectDocument, to destination: URL) throws {
@@ -47,7 +66,7 @@ public enum ProjectPackage {
             guard asset.url.isFileURL, fm.fileExists(atPath:asset.url.path) else { throw PackageError.missingAsset(asset.id) }
             let name=asset.id.uuidString+(asset.url.pathExtension.isEmpty ? "" : "."+asset.url.pathExtension)
             let relative="Media/"+name
-            try fm.copyItem(at:asset.url,to:staging.appendingPathComponent(relative))
+            if asset.derivation==nil {try fm.copyItem(at:asset.url,to:staging.appendingPathComponent(relative))}
             collected.assets[i].url=URL(string:relative)!
             if let prepared=asset.preparedURL {
                 guard prepared.isFileURL, fm.fileExists(atPath:prepared.path) else { throw PackageError.missingAsset(asset.id) }
@@ -61,6 +80,12 @@ public enum ProjectPackage {
                 }
                 collected.assets[i].preparedURL=URL(string:preparedRelative)!
             }
+        }
+        // Every derivative shares its registered source's collected original;
+        // required processed files remain independent and travel with the project.
+        for index in collected.assets.indices {
+            if let sourceID=collected.assets[index].derivation?.sourceAssetID,
+               let source=collected.assets.first(where:{$0.id==sourceID}) {collected.assets[index].url=source.url}
         }
         try write(collected,to:staging)
         try fm.moveItem(at:staging,to:destination)

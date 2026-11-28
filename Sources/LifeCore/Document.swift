@@ -6,7 +6,8 @@ public struct MediaAsset: Identifiable, Codable, Equatable, Sendable {
     public var id: UUID; public var url: URL; public var kind: AssetKind; public var duration: RationalTime
     /// Required native conversion intermediate; original URL retains provenance.
     public var preparedURL: URL?
-    public init(id: UUID = UUID(), url: URL, kind: AssetKind, duration: RationalTime, preparedURL: URL? = nil) { self.id=id; self.url=url; self.kind=kind; self.duration=duration; self.preparedURL=preparedURL }
+    public var derivation: DerivedMediaRecipe?
+    public init(id: UUID = UUID(), url: URL, kind: AssetKind, duration: RationalTime, preparedURL: URL? = nil, derivation: DerivedMediaRecipe? = nil) { self.id=id; self.url=url; self.kind=kind; self.duration=duration; self.preparedURL=preparedURL; self.derivation=derivation }
 }
 public enum Interpolation: String, Codable, Sendable { case linear, eased, hold }
 public struct AutomationPoint: Identifiable, Codable, Equatable, Sendable {
@@ -105,7 +106,8 @@ public struct ProjectSettings: Codable, Equatable, Sendable {
     public var width: Int; public var height: Int; public var frameRate: FrameRate; public var audioSampleRate: Int
     /// Nil in legacy projects: the first video supplies the initial canvas.
     public var canvasIsExplicit: Bool?
-    public init(width: Int = 1920, height: Int = 1080, frameRate: FrameRate = .init(), audioSampleRate: Int = 48000, canvasIsExplicit: Bool? = nil) { self.width=width; self.height=height; self.frameRate=frameRate; self.audioSampleRate=audioSampleRate; self.canvasIsExplicit=canvasIsExplicit }
+    public var frameRateIsExplicit: Bool?
+    public init(width: Int = 1920, height: Int = 1080, frameRate: FrameRate = .init(), audioSampleRate: Int = 48000, canvasIsExplicit: Bool? = nil, frameRateIsExplicit: Bool? = nil) { self.width=width; self.height=height; self.frameRate=frameRate; self.audioSampleRate=audioSampleRate; self.canvasIsExplicit=canvasIsExplicit; self.frameRateIsExplicit=frameRateIsExplicit }
 }
 public struct MusicalGrid: Codable, Equatable, Sendable {
     public var bpm: Double; public var offset: RationalTime; public var beatsPerBar: Int; public var subdivision: Int
@@ -122,9 +124,11 @@ public struct Sequence: Codable, Equatable, Sendable {
     public var duration: RationalTime { tracks.flatMap(\.clips).map(\.end).max() ?? .zero }
 }
 public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
-    public static let currentVersion = 11
+    public static let currentVersion = 12
     public var version: Int; public var id: UUID; public var name: String; public var sequence: Sequence; public var assets: [MediaAsset]
-    public init(id: UUID = UUID(), name: String = "Untitled", sequence: Sequence = .init(), assets: [MediaAsset] = []) { self.version=Self.currentVersion; self.id=id; self.name=name; self.sequence=sequence; self.assets=assets }
+    /// Optional organization and source selections; does not change timeline rendering.
+    public var library: MediaLibrary?
+    public init(id: UUID = UUID(), name: String = "Untitled", sequence: Sequence = .init(), assets: [MediaAsset] = [], library: MediaLibrary? = nil) { self.version=Self.currentVersion; self.id=id; self.name=name; self.sequence=sequence; self.assets=assets; self.library=library }
     public static func decode(_ data: Data) throws -> Self {
         try ProjectMigration.decode(data)
     }
@@ -132,6 +136,8 @@ public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
     public func validate() throws {
         guard version == Self.currentVersion else { throw DocumentError.unsupportedVersion(version) }
         try CamcorderDateOverlay.validate(in:self)
+        try library?.validate(assets:assets)
+        try DerivedMediaEditing.validate(in:self)
         let settings=sequence.settings
         guard (1...16384).contains(settings.width), (1...16384).contains(settings.height),
               (1...240000).contains(settings.frameRate.numerator), (1...1001).contains(settings.frameRate.denominator),

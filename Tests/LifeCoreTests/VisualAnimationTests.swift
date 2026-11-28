@@ -68,12 +68,12 @@ private func motionFixture()->Clip {
 
 @MainActor @Test func visualAnimationValidatesOrderingBoundsAndSchemaMigration()throws {
     let clip=motionFixture(),original=ProjectDocument(sequence:.init(tracks:[.init(name:"Title",kind:.title,clips:[motionFixture()])]))
-    #expect(ProjectDocument.currentVersion==11)
+    #expect(ProjectDocument.currentVersion>=11)
     #expect(try ProjectDocument.decode(original.encoded())==original)
     var legacy=original;legacy.sequence.tracks[0].clips[0].visualAnimation=nil
     var json=try #require(JSONSerialization.jsonObject(with:legacy.encoded()) as? [String:Any]);json["version"]=9
     let migrated=try ProjectDocument.decode(JSONSerialization.data(withJSONObject:json))
-    #expect(migrated.version==11 && migrated.sequence.tracks[0].clips[0].visualAnimation==nil)
+    #expect(migrated.version==ProjectDocument.currentVersion && migrated.sequence.tracks[0].clips[0].visualAnimation==nil)
     #expect(migrated.sequence.tracks[0].clips[0].visual==clip.visual)
     let editor=ProjectEditor(document:original)
     for invalidKeys in [
