@@ -67,6 +67,6 @@ import LifeCore
     // An already-cancelled caller must not start a tail scan.
     let cancelled=Task{try await pipeline.lastVideoFrameTime(asset:probe.asset)};cancelled.cancel()
     do{_ = try await cancelled.value;Issue.record("Cancelled freeze scan completed")}catch is CancellationError{}catch{Issue.record("Unexpected cancellation: \(error)")}
-    let cancelledDecode=Task{try await pipeline.frozenFrameImage(asset:probe.asset,time:last,size:CGSize(width:64,height:64))};cancelledDecode.cancel()
+    let cancelledDecode=Task{_ = try await pipeline.frozenFrameImage(asset:probe.asset,time:last,size:CGSize(width:64,height:64))};cancelledDecode.cancel()
     do{_ = try await cancelledDecode.value;Issue.record("Cancelled freeze decode completed")}catch is CancellationError{}catch{Issue.record("Unexpected decode cancellation: \(error)")}
 }

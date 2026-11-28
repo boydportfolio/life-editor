@@ -4,6 +4,12 @@ cd "${0:A:h:h}"
 if [[ -d /Library/Developer/CommandLineTools ]]; then
   export DEVELOPER_DIR=${DEVELOPER_DIR:-/Library/Developer/CommandLineTools}
 fi
+if [[ -z ${DEVELOPER_DIR:-} ]]; then
+  export DEVELOPER_DIR="$(xcode-select -p)"
+fi
+if [[ -z ${SDKROOT:-} && -d "$DEVELOPER_DIR/SDKs/MacOSX15.5.sdk" ]]; then
+  export SDKROOT="$DEVELOPER_DIR/SDKs/MacOSX15.5.sdk"
+fi
 build_directory="${LIFE_BUILD_DIRECTORY:-$PWD/.build/app}"
 swift build --disable-sandbox -c release --scratch-path "$build_directory"
 binary_directory=$(swift build -c release --scratch-path "$build_directory" --show-bin-path)
