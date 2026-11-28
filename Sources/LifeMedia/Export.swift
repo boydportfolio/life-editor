@@ -32,13 +32,14 @@ public struct ExportOptions: Sendable {
         self.videoBitRate=videoBitRate;self.audioBitRate=audioBitRate
     }
     public func validate() throws {
-        if let videoBitRate,!(100_000...1_000_000_000).contains(videoBitRate){throw MediaError.invalidRange("Video bitrate must be between 0.1 and 1,000 Mbps.")}
-        guard (64_000...512_000).contains(audioBitRate) else{throw MediaError.invalidRange("AAC audio bitrate must be between 64 and 512 kbps.")}
+        if let videoBitRate,!(100_000...1_000_000_000).contains(videoBitRate){throw MediaError.invalidSettings("Video bitrate must be between 0.1 and 1,000 Mbps.")}
+        guard (64_000...512_000).contains(audioBitRate) else{throw MediaError.invalidSettings("AAC audio bitrate must be between 64 and 512 kbps.")}
         for dimension in [width,height].compactMap({$0}) {
-            guard (2...16384).contains(dimension),dimension%2==0 else{throw MediaError.invalidRange("Custom video dimensions must be even and between 2 and 16,384 pixels.")}
+            guard (2...16384).contains(dimension),dimension%2==0 else{throw MediaError.invalidSettings("Custom video dimensions must be even and between 2 and 16,384 pixels.")}
         }
+        if let width,let height,width*height>33_554_432{throw MediaError.invalidSettings("The export exceeds the renderer’s 33,554,432-pixel limit.")}
         if let frameRate {
-            guard (1...240000).contains(frameRate.numerator),(1...1001).contains(frameRate.denominator),Double(frameRate.numerator)/Double(frameRate.denominator)<=240 else{throw MediaError.invalidRange("Invalid export frame rate.")}
+            guard (1...240000).contains(frameRate.numerator),(1...1001).contains(frameRate.denominator),Double(frameRate.numerator)/Double(frameRate.denominator)<=240 else{throw MediaError.invalidSettings("Invalid export frame rate.")}
         }
     }
     func applying(to original:ProjectDocument)->ProjectDocument {

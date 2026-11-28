@@ -15,7 +15,7 @@ import LifeCore
     #expect(source.sequence.settings.width==1920)
     #expect(changed.sequence.settings.width==3840 && changed.sequence.settings.height==2160)
     #expect(changed.sequence.settings.frameRate==FrameRate(numerator:60000,denominator:1001))
-    for bad in [ExportOptions(width:1),ExportOptions(width:16386),ExportOptions(height:1081),ExportOptions(videoBitRate:0),ExportOptions(videoBitRate:Int.max),ExportOptions(audioBitRate:0),ExportOptions(audioBitRate:Int.max)] {
+    for bad in [ExportOptions(width:1),ExportOptions(width:16386),ExportOptions(height:1081),ExportOptions(width:16384,height:16384),ExportOptions(videoBitRate:0),ExportOptions(videoBitRate:Int.max),ExportOptions(audioBitRate:0),ExportOptions(audioBitRate:Int.max)] {
         #expect(throws:(any Error).self){try bad.validate()}
     }
     var bad=ExportOptions(frameRate:.init())

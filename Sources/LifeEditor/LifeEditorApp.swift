@@ -5,12 +5,14 @@ import AppKit
 struct LifeEditorApp: App {
     @NSApplicationDelegateAdaptor(EditorAppDelegate.self) private var appDelegate
     @StateObject private var store = EditorStore()
+    @State private var showProjectSettings=false
     var body: some Scene {
         Window("Life Editor", id:"main") {
             WorkspaceView(store: store)
                 .frame(minWidth: 1000, minHeight: 650)
                 .preferredColorScheme(.dark)
                 .background(WindowGuard(store:store))
+                .sheet(isPresented:$showProjectSettings){ProjectSettingsControls(store:store)}
                 .onAppear { appDelegate.store = store;store.findRecovery() }
                 .onOpenURL { store.openProject($0) }
         }
@@ -29,6 +31,8 @@ struct LifeEditorApp: App {
             CommandGroup(replacing: .saveItem) {
                 Button("Save") { store.save() }.keyboardShortcut("s")
                 Button("Save As…") { store.save(as:true) }.keyboardShortcut("s",modifiers:[.command,.shift])
+                Button("Project Settings…"){showProjectSettings=true}.keyboardShortcut(",",modifiers:[.command,.shift])
+                Button("Export…"){store.exportMovie()}.keyboardShortcut("e").disabled(store.document.sequence.duration == .zero)
                 Button("Duplicate",action:store.duplicateProject)
                 Button("Revert to Saved",action:store.revertProject).disabled(!store.canRevert)
                 Button("Collect Media…"){store.collectMedia()}
@@ -37,6 +41,7 @@ struct LifeEditorApp: App {
                 Button("Caption"){store.addManualCaption()}
                 Button("Import SRT…"){store.importCaptions()}
                 Button("Export SRT…"){store.exportCaptions()}
+                Button("Export Current Frame…"){store.exportCurrentFrame()}.disabled(store.document.sequence.duration == .zero)
             }
             CommandGroup(replacing:.pasteboard){
                 Button("Cut"){store.cutSelection()}.keyboardShortcut("x")
@@ -80,19 +85,5 @@ struct LifeEditorApp: App {
             }
         }
         Settings { PreferencesView().environmentObject(store) }
-    }
-}
-
-struct PreferencesView: View {
-    @EnvironmentObject var store:EditorStore
-    @AppStorage("showSafeAreaDefault") var safe = false
-    @AppStorage("cacheBudgetGB") var budget=10.0
-    var body: some View {
-        Form {
-            Toggle("Safe areas in new windows",isOn:$safe)
-            HStack{Text("Cache");Spacer();Text(ByteCountFormatter.string(fromByteCount:store.cacheBytes,countStyle:.file)).monospacedDigit()}
-            HStack{Text("Budget");Slider(value:$budget,in:1...100,step:1);Text("\(Int(budget)) GB").monospacedDigit()}
-            Button("Clean Caches"){store.clearCaches()}.disabled(store.playing || store.exporting || store.busy || store.preparing)
-        }.padding(24).frame(width:380).onAppear{store.refreshCacheUsage()}
     }
 }

@@ -16,7 +16,7 @@ extension EditorStore {
     static func firstVideoSettings(width:Int,height:Int,rate:Double,current:ProjectSettings)->ProjectSettings {
         var settings=current
         if settings.canvasIsExplicit != true {settings.width=width;settings.height=height}
-        if rate.isFinite,rate>0,rate<=240 {
+        if settings.frameRateIsExplicit != true,rate.isFinite,rate>0,rate<=240 {
             let known:[(Double,FrameRate)]=[(29.97,.init(numerator:30000,denominator:1001)),(59.94,.init(numerator:60000,denominator:1001)),(23.976,.init(numerator:24000,denominator:1001))]
             settings.frameRate=known.first(where:{abs($0.0-rate)<0.02})?.1 ?? .init(numerator:Int64(max(1,rate.rounded())))
         }

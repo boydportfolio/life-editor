@@ -16,7 +16,7 @@ public struct MediaProbe: Sendable {
 }
 
 public enum MediaError: LocalizedError {
-    case unsupported(String), missingAsset(UUID), emptySequence, exportUnavailable, invalidRange(String), protectsOriginal
+    case unsupported(String), missingAsset(UUID), emptySequence, exportUnavailable, invalidRange(String), invalidSettings(String), protectsOriginal
     public var errorDescription: String? {
         switch self {
         case .unsupported(let name): return "Cannot decode \(name) with the installed native codecs."
@@ -24,6 +24,7 @@ public enum MediaError: LocalizedError {
         case .emptySequence: return "Add media or a title before playback or export."
         case .exportUnavailable: return "The selected output settings are unavailable with the installed encoders."
         case .protectsOriginal: return "Choose a different export file to preserve your original media."
+        case .invalidSettings(let message):return message
         case .invalidRange(let name): return "\(name) extends beyond the original recording. Trim it or choose an explicit extension."
         }
     }
@@ -256,6 +257,7 @@ extension RationalTime {
         guard !snapshot.document.assets.contains(where: { $0.url.standardizedFileURL.resolvingSymlinksInPath() == canonicalDestination || $0.preparedURL?.standardizedFileURL.resolvingSymlinksInPath() == canonicalDestination }) else {
             throw MediaError.protectsOriginal
         }
+        try options.validate()
         let document = options.applying(to:snapshot.document)
         let compiled = try await compile(.init(document: document))
         let lease = CacheLease(compiled.cacheURLs)
@@ -290,6 +292,7 @@ extension RationalTime {
         try AdjustmentLayers.validate(in:document)
         let composition = AVMutableComposition()
         let settings = document.sequence.settings
+        guard settings.width*settings.height<=33_554_432 else{throw MediaError.invalidSettings("The canvas exceeds the renderer’s 33,554,432-pixel limit. Choose a smaller project or export size.")}
         let transitions = (document.sequence.transitions ?? []).compactMap { TransitionResolver.resolve($0, in: document) }
         let size = CGSize(width: settings.width, height: settings.height)
         var layers: [RenderLayer] = []

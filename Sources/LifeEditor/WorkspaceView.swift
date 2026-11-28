@@ -55,7 +55,8 @@ struct WorkspaceView: View {
     }
     private var toolbar: some View {
         HStack(spacing:10) {
-            icon("square.and.arrow.down", "Import · ⌘I", action:store.importMedia).disabled(store.placementProposal != nil)
+            icon("square.and.arrow.down", "Import · ⌘I", action:store.importMedia).disabled(store.placementProposal != nil || store.busy)
+            icon("square.and.arrow.down.on.square", "Save project · ⌘S") { store.save() }
             Divider().frame(height:18)
             icon("rectangle.stack", "Media", selected:store.panel == .media) { toggle(.media) }
             icon("textformat", "Title", action:store.addTitle)
@@ -158,18 +159,7 @@ struct WorkspaceView: View {
         VStack(alignment:.leading,spacing:16) {
             HStack { Text(store.panel?.rawValue.capitalized ?? "Clip").font(.headline); Spacer(); icon("xmark", "Close panel") {store.panel=nil} }
             if store.panel == .media {
-                ScrollView {
-                    VStack(alignment:.leading,spacing:12) {
-                        ForEach(store.document.assets) { asset in
-                            HStack { Image(systemName:asset.kind == .audio ? "waveform" : "film"); Text(asset.url.lastPathComponent).lineLimit(2).font(.caption); Spacer() }
-                        }
-                    }
-                }
-                Button("Import…", action:store.importMedia)
-                HStack{Button("SRT"){store.importCaptions()};Button("Caption"){store.addManualCaption()}}
-                if store.transcribing {Button("Cancel Transcription"){store.cancelTranscription()}}
-                else {Button("Transcribe"){store.transcribeSelected()}.disabled(store.selectedClip?.assetID==nil || !LocalTranscription.supports(locale:store.transcriptionLocale)).help(LocalTranscription.supports(locale:store.transcriptionLocale) ? "On-device transcription":"On-device transcription unavailable")}
-
+                MediaLibraryView(store:store)
             } else if store.panel == .effects {EffectBrowser(store:store)}
             else if store.panel == .audio {
                 Picker("Audio tools",selection:$audioPage){Text("Mix").tag(0);Text("Beats").tag(1)}.pickerStyle(.segmented)

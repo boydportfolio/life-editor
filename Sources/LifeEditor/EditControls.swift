@@ -30,6 +30,8 @@ struct EditControls:View {
                     }
                 }.padding(.top,8).disabled(track.isLocked)
             }
+            AudioLoopControls(store:store)
+            RetimingControls(store:store)
         }
     }
     private func trim(start:Double,end:Double,clip:Clip,audio:Bool){

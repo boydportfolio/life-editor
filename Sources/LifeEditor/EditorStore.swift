@@ -105,6 +105,7 @@ final class EditorStore: ObservableObject {
     private var angleProxyTasks:[UUID:Task<Void,Never>]=[:]
     @Published var error: String?
     @Published var panel: InspectorPanel? = nil
+    @Published var librarySelection: UUID?
     @Published var snapping = true
     @Published var pixelsPerSecond: Double = 60
     @Published var samplingColor=false
@@ -172,7 +173,10 @@ final class EditorStore: ObservableObject {
     var projectGeneration = 0
     enum InspectorPanel: String, CaseIterable { case media, title, clip, audio, multicam, effects, drawing, markers }
     init() {
+        editor=ProjectEditor(document:ProjectDocument(sequence:.init(settings:EditorPreferences.initialProjectSettings())))
         document=editor.document
+        applyEditingPreferences()
+        player.volume=TimelinePreferences.monitorVolume()
         player.automaticallyWaitsToMinimizeStalling=false
         observer = player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             Task { @MainActor in
@@ -239,7 +243,7 @@ final class EditorStore: ObservableObject {
         refreshTask = Task {
             defer {if token==generation{preparing=false}}
             do {
-                let prepared = try await media.prepare(snapshot,useProxies:true)
+                let prepared = try await media.prepare(snapshot,useProxies:EditorPreferences.useProxies())
                 guard !Task.isCancelled, token == generation else { return }
                 previewUsesProxies=prepared.usesProxies
                 let position = playhead
@@ -300,31 +304,60 @@ final class EditorStore: ObservableObject {
         clearAngleAudition()
     }
     func step(_ direction:Int){stopPlayback();do{let rate=document.sequence.settings.frameRate,current=try rate.checkedQuantized(playheadTime);seek(try current.checkedAdding(rate.frameDuration.checkedScaled(by:direction<0 ? -1:1)))}catch{self.error=Self.message(error)}}
-    func importMedia() {
+    func importMedia() { chooseMediaImport(toTimeline: !EditorPreferences.libraryOnlyImport()) }
+    func importMediaToLibrary() { chooseMediaImport(toTimeline: false) }
+    private func chooseMediaImport(toTimeline: Bool) {
+        guard !busy, placementProposal == nil, !(playing && switchArmed) else { return }
         let picker = NSOpenPanel(); picker.allowsMultipleSelection = true
-        picker.allowedContentTypes = [.movie, .audio, .image];picker.allowsOtherFileTypes=true
+        picker.allowedContentTypes = [.movie, .audio, .image]; picker.allowsOtherFileTypes = true
         guard picker.runModal() == .OK else { return }
-        let urls = picker.urls;busy=true;importProgress=0
-        let importGeneration = projectGeneration
+        let urls=picker.urls
+        busy=true; importProgress=0
+        let generation=projectGeneration
         importTask=Task {
-            defer { busy = false }
-            do {
-                var probes: [(URL, MediaProbe)] = []
-                for url in urls { probes.append((url,try await media.probe(url,progress:{[weak self] p in self?.importProgress=p})));try Task.checkCancellation() }
-                guard importGeneration == projectGeneration else { return }
-                var next = document
-                for (url, probe) in probes {
-                    let firstVideo = !next.assets.contains { $0.kind == .video }
-                    next.assets.append(probe.asset)
-                    if probe.hasVideo && firstVideo {
-                        next.sequence.settings=Self.firstVideoSettings(width:probe.width,height:probe.height,rate:probe.frameRate,current:next.sequence.settings)
-                    }
-                    let clip = Clip(name: url.deletingPathExtension().lastPathComponent, assetID: probe.asset.id, start: time(playhead, audio: !probe.hasVideo), duration: probe.asset.duration)
-                    next.sequence.tracks.append(Track(name: clip.name, kind: probe.asset.kind == .image ? .image : probe.hasVideo ? .video : .audio, clips: [clip]))
-                    selection = clip.id
+            defer { if generation==projectGeneration {busy=false; importTask=nil} }
+            do { try await importMediaURLs(urls, toTimeline:toTimeline) }
+            catch is CancellationError {}
+            catch { self.error=Self.message(error) }
+        }
+    }
+    /// Imports atomically after probing. Library-only import never creates timeline clips.
+    func importMediaURLs(_ urls:[URL], toTimeline:Bool) async throws {
+        guard placementProposal == nil, !(playing && switchArmed) else { throw MediaLibraryError.invalidEntry }
+        let importGeneration=projectGeneration, insertionTime=playheadTime
+        var probes:[(URL,MediaProbe)]=[]
+        for (index,url) in urls.enumerated() {
+            let probe=try await media.probe(url,progress:{[weak self] p in self?.importProgress=(Double(index)+p)/Double(max(1,urls.count))})
+            probes.append((url,probe)); try Task.checkCancellation()
+        }
+        guard importGeneration==projectGeneration else { return }
+        guard placementProposal == nil, !(playing && switchArmed) else { throw MediaLibraryError.invalidEntry }
+        guard !probes.isEmpty else { return }
+        var next=document, library=next.library ?? .init()
+        var insertedID:UUID?
+        for (url,probe) in probes {
+            let firstVideo = !next.sequence.tracks.contains { $0.kind == .video && !$0.clips.isEmpty }
+            var importedAsset=probe.asset
+            if importedAsset.kind == .image { importedAsset.duration=time(EditorPreferences.stillDuration(),audio:true) }
+            next.assets.append(importedAsset)
+            library.entries.append(.init(assetID:probe.asset.id,width:probe.width,height:probe.height,frameRate:probe.frameRate))
+            if toTimeline {
+                if probe.hasVideo && firstVideo {
+                    next.sequence.settings=Self.firstVideoSettings(width:probe.width,height:probe.height,rate:probe.frameRate,current:next.sequence.settings)
                 }
-                replace(next)
-            } catch { self.error = Self.message(error) }
+                let start=probe.hasVideo ? next.sequence.settings.frameRate.quantized(insertionTime):insertionTime
+                let clip=Clip(name:url.deletingPathExtension().lastPathComponent,assetID:probe.asset.id,start:start,duration:importedAsset.duration)
+                next.sequence.tracks.append(Track(name:clip.name,kind:probe.asset.kind == .image ? .image : probe.hasVideo ? .video:.audio,clips:[clip]))
+                insertedID=clip.id
+            }
+        }
+        next.library=library
+        try next.validate()
+        replace(next)
+        if document==next {
+            librarySelection=probes.last?.1.asset.id
+            if let insertedID { selection=insertedID }
+            if !toTimeline { panel = .media }
         }
     }
     var currentTransition:VideoTransition?{document.sequence.transitions?.first{$0.id==selectedTransition}}
@@ -473,7 +506,10 @@ final class EditorStore: ObservableObject {
     @discardableResult func copySelection(to board:NSPasteboard = .general)->Bool {
         if textAction("copy:"){return true}
         let clips=document.sequence.tracks.flatMap{track in track.clips.filter{selectedIDs.contains($0.id)}.map{ClipboardClip(clip:$0,kind:track.kind,trackName:track.name)}}
-        let used=Set(clips.compactMap{$0.clip.assetID})
+        var used=Set(clips.compactMap{$0.clip.assetID})
+        for asset in document.assets where used.contains(asset.id) {
+            if let source=asset.derivation?.sourceAssetID {used.insert(source)}
+        }
         guard !clips.isEmpty else{return false}
         guard clips.count<=10_000,let data=try? JSONEncoder().encode(ClipClipboard(clips:clips,assets:document.assets.filter{used.contains($0.id)})),data.count<=8*1024*1024 else{error="Copy at most 10,000 clips / 8 MB.";return false}
         board.clearContents();return board.setData(data,forType:.init("org.lifeeditor.clips"))
@@ -488,13 +524,29 @@ final class EditorStore: ObservableObject {
             guard !payload.clips.isEmpty,payload.clips.count<=10_000,payload.assets.count<=10_000 else{throw DocumentError.invalidTiming}
             let input=ProjectDocument(sequence:.init(settings:document.sequence.settings,tracks:payload.clips.map{Track(name:$0.trackName,kind:$0.kind,clips:[$0.clip])}),assets:payload.assets)
             try input.validate()
-            let used=Set(payload.clips.compactMap{$0.clip.assetID})
+            var used=Set(payload.clips.compactMap{$0.clip.assetID})
+            for asset in payload.assets where used.contains(asset.id) {
+                if let source=asset.derivation?.sourceAssetID {used.insert(source)}
+            }
             guard used.isSubset(of:Set(payload.assets.map(\.id))),let first=payload.clips.map({$0.clip.start}).min() else{throw DocumentError.invalidTiming}
             var next=document
             var assets:[UUID:UUID]=[:],links:[UUID:UUID]=[:],groups:[UUID:UUID]=[:]
-            for asset in payload.assets where used.contains(asset.id){
-                if let existing=next.assets.first(where:{$0.id==asset.id && $0.url==asset.url}){assets[asset.id]=existing.id}
-                else {var added=asset;added.id=UUID();next.assets.append(added);assets[asset.id]=added.id}
+            // Assign dependency identities first, then rewrite recipes. Derived
+            // assets are copied independently so a source ID conflict cannot bind
+            // them to an unrelated existing recording.
+            for asset in payload.assets where used.contains(asset.id) {
+                if asset.derivation==nil,let existing=next.assets.first(where:{$0==asset}){assets[asset.id]=existing.id}
+                else {assets[asset.id]=UUID()}
+            }
+            for asset in payload.assets where used.contains(asset.id) {
+                guard let id=assets[asset.id] else{throw DocumentError.invalidTiming}
+                if next.assets.contains(where:{$0.id==id}){continue}
+                var added=asset;added.id=id
+                if var recipe=added.derivation {
+                    guard let sourceID=assets[recipe.sourceAssetID] else{throw DocumentError.invalidTiming}
+                    recipe.sourceAssetID=sourceID;added.derivation=recipe
+                }
+                next.assets.append(added)
             }
             var inserted:Set<UUID>=[]
             let anchorDelta=try time(playhead,audio:true).checkedSubtracting(first)
@@ -533,6 +585,7 @@ final class EditorStore: ObservableObject {
         replace(next)
     }
     private func resetSession(){
+        importTask?.cancel();importTask=nil;busy=false;importProgress=0
         selectedDrawingStrokeID=nil;selectedDrawingPointIndex=0
         placementProposal=nil;placementBaseline=nil;autosaveError=nil;cancelColorSampling();videoOutput=nil;cameraAudioTask?.cancel();cameraAudioSignature="";cameraAudioIDs=[];checkingCameraAudio=false
         cancelAudioMeasurement();audioMeasurement=nil;audioMeters=[];playbackMeterClipped=false;invalidatePlaybackMeter();stopPlayback();switchArmed=false;auditionAngle=nil;cameraPlayers.values.forEach{$0.pause()};cameraPlayers.removeAll();angleProxyTasks.values.forEach{$0.cancel()};angleProxyTasks.removeAll();cameraPage=0;analysisTask?.cancel();syncTask?.cancel();syncGeneration+=1;syncBaseline=nil;syncReferenceID=nil;syncCandidates=[];syncPreviewing=false;previewDocument=nil;importTask?.cancel();cancelTranscription();analysisConfidence=nil;recoveryTask?.cancel()
@@ -541,7 +594,7 @@ final class EditorStore: ObservableObject {
         guard confirmDiscard() else { return }
         resetSession()
         projectGeneration += 1
-        player.pause(); playing = false; editor = ProjectEditor(); document = editor.document; projectURL = nil; dirty = false; selection = nil; seek(0); rebuild()
+        player.pause(); playing = false; editor = ProjectEditor(document:ProjectDocument(sequence:.init(settings:EditorPreferences.initialProjectSettings()))); document = editor.document; applyEditingPreferences(); projectURL = nil; dirty = false; selection = nil; seek(0); rebuild()
     }
     func confirmDiscard() -> Bool {
         guard dirty else { return true }
@@ -655,20 +708,29 @@ final class EditorStore: ObservableObject {
     func relinkMedia(){
         let missing=ProjectPackage.missingAssets(in:document)
         guard !missing.isEmpty else{return}
-        let picker=NSOpenPanel();picker.message=missing[0].url.lastPathComponent
+        let first=missing[0]
+        let picker=NSOpenPanel()
+        picker.message=first.derivation == nil ? first.url.lastPathComponent:"Locate the prepared WAV for this reverse or speed-ramp edit."
         guard picker.runModal() == .OK,let url=picker.url else{return}
-        let id=missing[0].id;let projectID=document.id
+        let id=first.id,projectID=document.id,baseline=document
         Task{
             do{
                 let probe=try await media.probe(url)
-                guard projectID==document.id,let existing=document.assets.first(where:{$0.id==id}) else{return}
-                guard probe.asset.duration>=existing.duration,probe.asset.kind==existing.kind else{error="The replacement has a different type or is too short.";return}
-                var next=try ProjectPackage.relinking(document,assetID:id,to:url)
-                if let i=next.assets.firstIndex(where:{$0.id==id}){next.assets[i].preparedURL=probe.asset.preparedURL}
+                guard projectID==document.id,document==baseline,let existing=document.assets.first(where:{$0.id==id}) else{return}
+                let next:ProjectDocument
+                if existing.derivation != nil {
+                    next=try ProjectPackage.relinkingPrepared(document,assetID:id,to:probe.asset.preparedURL ?? url,kind:probe.asset.kind,duration:probe.asset.duration)
+                }else{
+                    guard probe.asset.duration>=existing.duration,probe.asset.kind==existing.kind else{error="The replacement has a different type or is too short.";return}
+                    var replacement=try ProjectPackage.relinking(document,assetID:id,to:url)
+                    if let i=replacement.assets.firstIndex(where:{$0.id==id}){replacement.assets[i].preparedURL=probe.asset.preparedURL}
+                    next=replacement
+                }
                 replace(next)
             }catch{self.error=Self.message(error)}
         }
     }
+
     func exportMovie(){showExport=true}
     func beginExport(options:ExportOptions) {
         let picker = NSSavePanel(); picker.allowedContentTypes = [.init(filenameExtension:options.format.fileExtension) ?? .data]; picker.nameFieldStringValue = "\(projectDisplayName).\(options.format.fileExtension)"
@@ -984,9 +1046,9 @@ final class EditorStore: ObservableObject {
         let snapshot=document,destination=projectURL
         recoveryTask=Task{
             do{
-                try await Task.sleep(for:.seconds(2));try Task.checkCancellation()
+                try await Task.sleep(for:.seconds(EditorPreferences.autosaveDelay()));try Task.checkCancellation()
                 // Main-actor serialization keeps autosave ordered with explicit Save.
-                if let destination,destination==projectURL,snapshot==document{
+                if EditorPreferences.autosaveEnabled(),let destination,destination==projectURL,snapshot==document{
                     try ProjectPackage.write(snapshot,to:destination);dirty=false;autosaveError=nil
                 }
                 try await RecoveryWriter.shared.checkpoint(snapshot)

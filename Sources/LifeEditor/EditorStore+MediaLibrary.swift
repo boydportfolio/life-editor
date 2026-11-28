@@ -1,0 +1,96 @@
+import Foundation
+import LifeCore
+
+extension EditorStore {
+    var mediaLibrary:MediaLibrary { document.library ?? .init() }
+    var libraryEditingAllowed:Bool { placementProposal == nil && !(playing && switchArmed) }
+
+    func editLibrary(_ update:(inout MediaLibrary)throws->Void) {
+        guard libraryEditingAllowed else { error="Apply or cancel the placement preview, and stop camera recording first.";return }
+        var next=document, library=mediaLibrary
+        do {
+            try update(&library)
+            next.library=library
+            try next.validate()
+            if next != document { replace(next) }
+        } catch { self.error=Self.message(error) }
+    }
+    func updateLibraryEntry(_ id:UUID,_ update:(inout MediaLibrary.Entry)->Void) {
+        guard document.assets.contains(where:{$0.id==id}) else{return}
+        editLibrary { library in
+            var entry=library.entry(for:id); update(&entry)
+            if let index=library.entries.firstIndex(where:{$0.assetID==id}) { library.entries[index]=entry }
+            else { library.entries.append(entry) }
+        }
+    }
+    @discardableResult func createLibraryBin(_ name:String)->UUID? {
+        let trimmed=name.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !trimmed.isEmpty else{return nil}
+        let bin=MediaLibrary.Bin(name:trimmed)
+        editLibrary{$0.bins.append(bin)}
+        return document.library?.bins.contains(where:{$0.id==bin.id}) == true ? bin.id:nil
+    }
+    func removeLibraryBin(_ id:UUID) {
+        editLibrary { library in
+            library.bins.removeAll{$0.id==id}
+            for index in library.entries.indices where library.entries[index].binID==id {library.entries[index].binID=nil}
+        }
+    }
+    func canRemoveLibraryAsset(_ id:UUID)->Bool {
+        !document.sequence.tracks.contains(where:{$0.clips.contains(where:{$0.assetID==id})}) &&
+        !document.assets.contains(where:{$0.derivation?.sourceAssetID==id}) &&
+        !document.sequence.multicamGroups.contains(where:{$0.angleAssetIDs.contains(id) || $0.masterAudioAssetID==id || ($0.audioAssetIDs ?? []).contains(id)})
+    }
+    func removeLibraryAsset(_ id:UUID) {
+        guard libraryEditingAllowed,canRemoveLibraryAsset(id) else{error="Remove this recording's timeline clips, prepared edits and multicam membership first.";return}
+        var next=document
+        next.assets.removeAll{$0.id==id};next.library?.entries.removeAll{$0.assetID==id}
+        replace(next)
+        if document==next,librarySelection==id{librarySelection=nil}
+    }
+    func setLibraryRange(_ id:UUID,start:RationalTime,end:RationalTime) {
+        updateLibraryEntry(id){$0.sourceIn=start;$0.sourceOut=end}
+    }
+    func libraryDrag(for id:UUID)->String? {
+        guard let asset=document.assets.first(where:{$0.id==id}) else{return nil}
+        let range=mediaLibrary.range(for:asset)
+        return MediaLibraryDrag(projectID:document.id,assetID:id,sourceIn:range.start,sourceOut:range.end).string
+    }
+    @discardableResult func dropLibraryMedia(_ payload:String,at:RationalTime,trackID:UUID? = nil)->Bool {
+        do {
+            let drag=try MediaLibraryDrag.decode(payload)
+            guard drag.projectID==document.id else{throw MediaLibraryError.foreignProject}
+            return addLibraryAsset(drag.assetID,sourceStart:drag.sourceIn,sourceEnd:drag.sourceOut,at:at,trackID:trackID)
+        }catch{self.error=Self.message(error);return false}
+    }
+    func libraryPlacement(_ payload:String,at:RationalTime,trackID:UUID? = nil)throws->(document:ProjectDocument,clipID:UUID) {
+        let drag=try MediaLibraryDrag.decode(payload)
+        guard drag.projectID==document.id else{throw MediaLibraryError.foreignProject}
+        return try libraryPlacement(assetID:drag.assetID,sourceStart:drag.sourceIn,sourceEnd:drag.sourceOut,at:at,trackID:trackID)
+    }
+    private func libraryPlacement(assetID id:UUID,sourceStart:RationalTime?,sourceEnd:RationalTime?,at:RationalTime,
+                                  trackID:UUID?)throws->(document:ProjectDocument,clipID:UUID) {
+        guard libraryEditingAllowed else{throw MediaLibraryError.invalidEntry}
+        guard let asset=document.assets.first(where:{$0.id==id}) else{throw MediaLibraryError.invalidEntry}
+        let range=mediaLibrary.range(for:asset),entry=mediaLibrary.entry(for:id)
+        var baseline=document
+        if asset.kind == .video,
+           !baseline.sequence.tracks.contains(where:{$0.kind == .video && !$0.clips.isEmpty}),
+           let width=entry.width,let height=entry.height,let rate=entry.frameRate {
+            baseline.sequence.settings=Self.firstVideoSettings(width:width,height:height,rate:rate,current:baseline.sequence.settings)
+        }
+        return try MediaLibraryEditing.placing(assetID:id,sourceIn:sourceStart ?? range.start,sourceOut:sourceEnd ?? range.end,
+                                               at:at,trackID:trackID,in:baseline)
+    }
+    @discardableResult func addLibraryAsset(_ id:UUID,sourceStart:RationalTime? = nil,sourceEnd:RationalTime? = nil,
+                                          at:RationalTime? = nil,trackID:UUID? = nil)->Bool {
+        guard libraryEditingAllowed else{error="Apply or cancel the placement preview, and stop camera recording first.";return false}
+        do {
+            let candidate=try libraryPlacement(assetID:id,sourceStart:sourceStart,sourceEnd:sourceEnd,at:at ?? playheadTime,trackID:trackID)
+            replace(candidate.document)
+            guard document==candidate.document else{return false}
+            selection=candidate.clipID;selectedTransition=nil
+            return true
+        }catch{self.error=Self.message(error);return false}
+    }
+}

@@ -3,6 +3,11 @@ import SwiftUI
 import LifeCore
 import LifeAnalysis
 
+private enum ClipDragError:LocalizedError {
+    case stale
+    var errorDescription:String? {"The project changed. Start the drag again."}
+}
+
 struct TimelineSurface: NSViewRepresentable {
     @ObservedObject var store: EditorStore
     func makeNSView(context:Context) -> NSScrollView {
@@ -61,6 +66,7 @@ struct TimelineSurface: NSViewRepresentable {
     var transitionResize:(id:UUID,origin:Double,duration:Double,maximum:Double,sign:Double)?
     var filterDropTargetID:UUID?
     var dropGuide:Double?
+    var libraryDropGhost:NSRect?
     var waveforms: [UUID:WaveformOverview] = [:]
     var requested: [UUID:URL] = [:]
     private var waveformTasks:[UUID:Task<Void,Never>]=[:]
@@ -192,6 +198,11 @@ struct TimelineSurface: NSViewRepresentable {
     @objc private func duplicateTrackFromMenu(_ sender:NSMenuItem){guard let id=sender.representedObject as? UUID else{return};store.duplicateTrack(id)}
     @objc private func heightPreset(_ sender:NSMenuItem){guard let data=sender.representedObject as? [String:String],let raw=data["id"],let id=UUID(uuidString:raw),let value=data["height"].flatMap(Double.init) else{return};_ = setTrackHeight(value,for:id)}
     func loadThumbnails(){
+        guard TimelinePreferences.thumbnails() else {
+            for job in thumbnailJobs.values{job.cancel()};thumbnailJobs.removeAll()
+            thumbnailMetadataTask?.cancel();thumbnailMetadataTask=nil;thumbnailSignature=nil
+            thumbnailRequests=[];thumbnailImages=[:];return
+        }
         let visible=tracks.enumerated().flatMap{row,track in track.clips.filter{rect($0,row:row).intersects(visibleRect)}}
         let ids=Set(visible.compactMap(\.assetID));let assets=store.timelineDocument.assets.filter{ids.contains($0.id) && $0.kind != .audio}
         var changed=false
@@ -235,6 +246,7 @@ struct TimelineSurface: NSViewRepresentable {
         }
     }
     private func drawFilmstrip(_ clip:Clip,in box:NSRect){
+        guard TimelinePreferences.thumbnails() else{return}
         guard let context=NSGraphicsContext.current?.cgContext else{return}
         var drawn=false
         for request in thumbnailRequests where request.cell.clipID==clip.id {
@@ -250,6 +262,11 @@ struct TimelineSurface: NSViewRepresentable {
     }
 
     func loadWaveforms() {
+        guard TimelinePreferences.waveforms() else {
+            for job in waveformTasks.values{job.cancel()};waveformTasks.removeAll()
+            for job in sampleTasks.values{job.cancel()};sampleTasks.removeAll()
+            waveforms=[:];requested=[:];sampleWindows=[:];return
+        }
         let visibleIDs=Set(tracks.enumerated().flatMap { row,track in track.clips.filter { rect($0,row:row).intersects(visibleRect) }.compactMap(\.assetID) })
         let assets=store.timelineDocument.assets.filter { $0.kind != .image && visibleIDs.contains($0.id) }
         let active=Set(assets.map(\.id))
@@ -318,7 +335,11 @@ struct TimelineSurface: NSViewRepresentable {
         }
     }
     enum Mode { case move, left, right, fadeIn, fadeOut }
-    struct Drag { var clip:Clip; var track:Track; var origin:NSPoint; var mode:Mode; var target:Double }
+    struct Drag {
+        var clip:Clip; var track:Track; var origin:NSPoint; var mode:Mode; var target:Double
+        var baseline:ProjectDocument?; var selectedIDs:Set<UUID> = []
+        var candidate:ProjectDocument?; var failure:String?
+    }
     init(store:EditorStore,layout:TimelineLayout? = nil) { self.store=store;self.layout=layout ?? TimelineLayout(projectID:store.timelineDocument.id); super.init(frame:.zero); setAccessibilityElement(false); setAccessibilityRole(.group); setAccessibilityLabel("Layered timeline. Select clips by clicking; use Clip panel for keyboard positioning.");registerForDraggedTypes([.string]) }
     required init?(coder:NSCoder) { fatalError("init(coder:) unavailable") }
     override var isFlipped:Bool { true }
@@ -462,7 +483,15 @@ struct TimelineSurface: NSViewRepresentable {
             NSColor.controlAccentColor.setStroke();let outline=NSBezierPath(roundedRect:rect(clip,row:row).insetBy(dx:-2,dy:-2),xRadius:5,yRadius:5);outline.lineWidth=2;outline.stroke()
         }
         if let dropGuide {NSColor.white.setStroke();let path=NSBezierPath();path.move(to:NSPoint(x:dropGuide,y:0));path.line(to:NSPoint(x:dropGuide,y:bounds.height));path.lineWidth=2;path.stroke()}
-        if let ghost { NSColor.white.withAlphaComponent(0.15).setFill();ghost.fill();NSColor.white.setStroke();NSBezierPath(rect:ghost).stroke() }
+        if let box=libraryDropGhost {
+            NSColor.controlAccentColor.withAlphaComponent(0.25).setFill();box.fill()
+            NSColor.controlAccentColor.setStroke();NSBezierPath(rect:box).stroke()
+        }
+        if let ghost {
+            let color = drag?.failure == nil ? NSColor.white : NSColor.systemOrange
+            color.withAlphaComponent(0.15).setFill();ghost.fill();color.setStroke();NSBezierPath(rect:ghost).stroke()
+            if let failure=drag?.failure {text(failure,NSPoint(x:ghost.minX+4,y:max(ruler,ghost.minY-18)),color:color,size:10)}
+        }
         if let snapX { NSColor.systemOrange.setStroke();let p=NSBezierPath();p.move(to:NSPoint(x:snapX,y:0));p.line(to:NSPoint(x:snapX,y:bounds.height));p.stroke();text(snapLabel ?? "Snap",NSPoint(x:snapX+4,y:20),color:.systemOrange) }
         let xx=x(store.playhead); NSColor(red:0.7,green:0.9,blue:0.85,alpha:1).setStroke();let p=NSBezierPath();p.move(to:NSPoint(x:xx,y:0));p.line(to:NSPoint(x:xx,y:bounds.height));p.lineWidth=1.5;p.stroke()
     }
@@ -578,7 +607,8 @@ struct TimelineSurface: NSViewRepresentable {
         }
         store.selectedAutomationPoint=nil
         let mode:Mode = point.x<box.minX+12 ? .left : point.x>box.maxX-12 ? .right : .move
-        drag=Drag(clip:clip,track:track,origin:point,mode:mode,target:mode == .right ? clip.end.seconds : clip.start.seconds)
+        drag=Drag(clip:clip,track:track,origin:point,mode:mode,target:mode == .right ? clip.end.seconds : clip.start.seconds,
+                  baseline:store.document,selectedIDs:store.selectedIDs)
         needsDisplay=true
     }
     override func mouseDragged(with event:NSEvent) {
@@ -639,7 +669,10 @@ struct TimelineSurface: NSViewRepresentable {
         if store.snapping && !event.modifierFlags.contains(.option) && drag.mode != .fadeIn && drag.mode != .fadeOut {
             if let snap=snappedTime(target,excluding:snapExclusions(for:drag)) { target=snap.time;snapX=x(target);snapLabel=snap.label }
         }
-        drag.target=target;self.drag=drag
+        drag.target=target
+        do {drag.candidate=try proposeClipDrag(drag);drag.failure=nil}
+        catch {drag.candidate=nil;drag.failure=EditorStore.message(error)}
+        self.drag=drag
         if let row=tracks.firstIndex(where:{$0.id == drag.track.id}) {
             var box=rect(drag.clip,row:row)
             switch drag.mode {case .move:box.origin.x=x(target);case .left:box.origin.x=x(target);box.size.width=max(1,x(drag.clip.end.seconds)-box.minX);case .right:box.size.width=max(1,x(target)-box.minX);case .fadeIn,.fadeOut:break}
@@ -660,15 +693,33 @@ struct TimelineSurface: NSViewRepresentable {
         if transitionResize != nil {transitionResize=nil;store.endGesture();return}
         defer{drag=nil;ghost=nil;snapX=nil;snapLabel=nil;needsDisplay=true}
         guard let drag else{return}
-        let audio=drag.track.kind == .audio
-        switch drag.mode {
-        case .move:if abs(drag.target-drag.clip.start.seconds)>0.000001 {store.apply(.moveMany(clipIDs:store.selectedIDs,delta:store.time(drag.target,audio:audio)-drag.clip.start))}
-        case .left:if abs(drag.target-drag.clip.start.seconds)>0.000001 {store.apply(.trim(clipID:drag.clip.id,start:store.time(drag.target,audio:audio),end:drag.clip.end))}
-        case .right:if abs(drag.target-drag.clip.end.seconds)>0.000001 {store.apply(.trim(clipID:drag.clip.id,start:drag.clip.start,end:store.time(drag.target,audio:audio)))}
-        case .fadeIn,.fadeOut:break // Fade handles use the shared automation gesture above.
+        guard drag.mode != .fadeIn,drag.mode != .fadeOut else{return}
+        do {
+            let candidate=try proposeClipDrag(drag)
+            if candidate != store.document {store.replace(candidate)}
+        }catch{store.error=EditorStore.message(error)}
+    }
+    /// Both ghost feedback and release validate against the same captured edit.
+    /// A concurrent edit invalidates the gesture instead of replacing newer work.
+    func proposeClipDrag(_ drag:Drag)throws->ProjectDocument {
+        let baseline=drag.baseline ?? store.document
+        guard store.document==baseline,store.placementProposal == nil,!(store.playing && store.switchArmed) else {
+            throw ClipDragError.stale
         }
+        let audio=drag.track.kind == .audio,target=store.time(drag.target,audio:audio)
+        let editor=ProjectEditor(document:baseline)
+        switch drag.mode {
+        case .move:
+            let selected=drag.selectedIDs.isEmpty ? store.selectedIDs.union([drag.clip.id]):drag.selectedIDs
+            try editor.perform(.moveMany(clipIDs:selected,delta:target.checkedSubtracting(drag.clip.start)))
+        case .left:try editor.perform(.trim(clipID:drag.clip.id,start:target,end:drag.clip.end))
+        case .right:try editor.perform(.trim(clipID:drag.clip.id,start:drag.clip.start,end:target))
+        case .fadeIn,.fadeOut:return baseline
+        }
+        return editor.document
     }
     private func drawWaveform(_ overview:WaveformOverview,assetID:UUID,clip:Clip,box:NSRect,from lower:Double,to upper:Double) {
+        guard TimelinePreferences.waveforms() else{return}
         let pyramid=overview.pyramid,rate=pyramid.sampleRate,samplesPerPixel=rate*clip.speed/store.pixelsPerSecond
         guard let level=pyramid.level(samplesPerPixel:samplesPerPixel),lower<=upper else{return}
         let channelHeight=max(8,box.height-29)/Double(max(1,pyramid.channelCount)),top=box.minY+24
@@ -753,14 +804,15 @@ struct TimelineSurface: NSViewRepresentable {
         }
         if showsDecisionLanes,let group=store.multicamGroup {for cut in group.cuts+(group.audioCuts ?? []) where cut.id != excludingCut {explicit.append((cut.time.seconds,"Cut"))}}
         explicit.append((store.playhead,"Playhead"))
-        let candidates=explicit.filter { $0.time >= 0 && abs($0.time-target)*store.pixelsPerSecond<=8 }
+        let tolerance=TimelinePreferences.snapTolerance()
+        let candidates=explicit.filter { $0.time >= 0 && abs($0.time-target)*store.pixelsPerSecond<=tolerance }
         if let nearest=candidates.min(by:{abs($0.time-target)<abs($1.time-target)}) { return nearest }
         let gridTarget:Double
         let label:String
         if store.gridMode == .beats,let grid=store.timelineDocument.sequence.musicalGrid,let nearest=grid.nearestDivision(to:store.time(max(0,target),audio:true)) { gridTarget=nearest.time.seconds;label=nearest.isBar ? "Bar":"Beat" }
         else if store.gridMode == .frames { gridTarget=store.timelineDocument.sequence.settings.frameRate.quantized(store.time(target,audio:true)).seconds;label="Frame" }
         else { gridTarget=(target/timeGridStep).rounded()*timeGridStep;label="Grid" }
-        return gridTarget >= 0 && abs(gridTarget-target)*store.pixelsPerSecond<=8 ? (gridTarget,label):nil
+        return gridTarget >= 0 && abs(gridTarget-target)*store.pixelsPerSecond<=tolerance ? (gridTarget,label):nil
     }
     private func snapExclusions(for drag:Drag)->Set<UUID> {
         let clips=store.timelineDocument.sequence.tracks.flatMap(\.clips)
@@ -794,22 +846,50 @@ struct TimelineSurface: NSViewRepresentable {
         return store.applyFilter(stableID,to:id)
     }
     override func draggingEntered(_ sender:any NSDraggingInfo)->NSDragOperation {draggingUpdated(sender)}
+    func libraryDropTarget(_ payload:String,at point:NSPoint)throws->(time:RationalTime,trackID:UUID?,rect:NSRect) {
+        guard point.x>=max(header,visibleRect.minX+header),point.y>=ruler+decisionHeight else{throw DocumentError.invalidTiming}
+        let drag=try MediaLibraryDrag.decode(payload)
+        guard let asset=store.document.assets.first(where:{$0.id==drag.assetID}) else{throw DocumentError.clipNotFound}
+        var seconds=max(0,(point.x-header)/store.pixelsPerSecond)
+        if store.snapping,!NSEvent.modifierFlags.contains(.option),let snap=snappedTime(seconds){seconds=snap.time}
+        let time=store.time(seconds,audio:asset.kind == .audio)
+        let row=trackRow(at:point.y),trackID=row.map{tracks[$0].id}
+        let proposal=try store.libraryPlacement(payload,at:time,trackID:trackID)
+        guard let clip=proposal.document.sequence.tracks.flatMap(\.clips).first(where:{$0.id==proposal.clipID}) else{throw DocumentError.clipNotFound}
+        let top=row.map{rowLayout($0).top} ?? max(ruler+decisionHeight,point.y-24)
+        let height=row.map{rowLayout($0).height-8} ?? 48
+        return(time,trackID,NSRect(x:x(clip.start.seconds),y:top+4,width:max(3,clip.duration.seconds*store.pixelsPerSecond),height:height))
+    }
+    @discardableResult func performLibraryDrop(_ payload:String,at point:NSPoint)->Bool {
+        guard let target=try? libraryDropTarget(payload,at:point) else{return false}
+        return store.dropLibraryMedia(payload,at:target.time,trackID:target.trackID)
+    }
     override func draggingUpdated(_ sender:any NSDraggingInfo)->NSDragOperation {
-        filterDropTargetID=nil;dropGuide=nil
+        filterDropTargetID=nil;dropGuide=nil;libraryDropGhost=nil
+        if let raw=sender.draggingPasteboard.string(forType:.string),raw.hasPrefix(MediaLibraryDrag.prefix) {
+            if let target=try? libraryDropTarget(raw,at:convert(sender.draggingLocation,from:nil)) {
+                libraryDropGhost=target.rect;dropGuide=x(target.time.seconds);needsDisplay=true;return .copy
+            }
+            needsDisplay=true;return []
+        }
         if let raw=sender.draggingPasteboard.string(forType:.string),let id=filterDropTarget(raw,at:convert(sender.draggingLocation,from:nil)){
             filterDropTargetID=id;needsDisplay=true;return .copy
         }
         if let pair=dropPair(sender){dropGuide=x(pair.0.end.seconds);needsDisplay=true;return .copy}
         needsDisplay=true;return []
     }
-    override func draggingExited(_ sender:(any NSDraggingInfo)?){filterDropTargetID=nil;dropGuide=nil;needsDisplay=true}
+    override func draggingExited(_ sender:(any NSDraggingInfo)?){filterDropTargetID=nil;dropGuide=nil;libraryDropGhost=nil;needsDisplay=true}
     override func performDragOperation(_ sender:any NSDraggingInfo)->Bool {
-        defer{filterDropTargetID=nil;dropGuide=nil;needsDisplay=true}
+        defer{filterDropTargetID=nil;dropGuide=nil;libraryDropGhost=nil;needsDisplay=true}
+        if let raw=sender.draggingPasteboard.string(forType:.string),raw.hasPrefix(MediaLibraryDrag.prefix) {
+            return performLibraryDrop(raw,at:convert(sender.draggingLocation,from:nil))
+        }
         if let raw=sender.draggingPasteboard.string(forType:.string),performFilterDrop(raw,at:convert(sender.draggingLocation,from:nil)){return true}
         guard let pair=dropPair(sender),let raw=sender.draggingPasteboard.string(forType:.string),let kind=TransitionKind(rawValue:String(raw.dropFirst("life.transition.".count))) else{return false}
         let prior=store.document;store.applyTransition(kind,left:pair.0.id,right:pair.1.id);return prior != store.document
     }
     override func keyDown(with event:NSEvent) {
+        if event.keyCode==53,drag != nil {drag=nil;ghost=nil;snapX=nil;snapLabel=nil;needsDisplay=true;return}
         if event.keyCode==53,cutDrag != nil {cutDrag=nil;snapX=nil;snapLabel=nil;needsDisplay=true;return}
 
         if store.placementProposal != nil {if event.keyCode==123{store.step(-1)}else if event.keyCode==124{store.step(1)};return}
