@@ -54,6 +54,8 @@ struct LifeEditorApp: App {
                 Button("Redo") { store.redo() }.keyboardShortcut("z",modifiers:[.command,.shift]).disabled(!store.canRedo)
             }
             CommandMenu("Clip") {
+                Button("Nudge Earlier"){store.nudgeSelectedClips(-1)}.disabled(store.selectedIDs.isEmpty)
+                Button("Nudge Later"){store.nudgeSelectedClips(1)}.disabled(store.selectedIDs.isEmpty)
                 Button("Import…") { store.importMedia() }.keyboardShortcut("i")
                 Button("Split") { store.split() }.keyboardShortcut("b")
                 Button("Insert Copies"){store.previewPlacement(.insertCopies(clipIDs:store.selectedIDs,at:store.playheadTime),title:"Insert")}.keyboardShortcut("i",modifiers:[.command,.shift]).disabled(store.selectedIDs.isEmpty)

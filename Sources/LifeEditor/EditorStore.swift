@@ -76,6 +76,7 @@ final class EditorStore: ObservableObject {
     @Published var automationLane:AutomationLane = .volume{didSet{if oldValue != automationLane{selectedAutomationPoint=nil}}}
     @Published var selection: UUID? {didSet{if let selection {if !selectedIDs.contains(selection){selectedIDs=[selection]}}else{selectedIDs=[]};if oldValue != selection{selectedVisualKeyIDs=[];cancelColorSampling();selectedAutomationPoint=nil;selectedDrawingStrokeID=nil;selectedDrawingPointIndex=0;automationLane=selectedUsesOpacity ? .opacity:.volume}}}
     @Published var playheadTime:RationalTime = .zero
+    @Published var trimFramePreview:TrimFramePreview?
     var playhead:Double {get{playheadTime.seconds}set{playheadTime=time(newValue,audio:true)}}
     @Published var metronomeEnabled=false{didSet{synchronizeMonitorMetronome()}}
     @Published var metronomeSubdivisions=false{didSet{synchronizeMonitorMetronome()}}
@@ -585,6 +586,7 @@ final class EditorStore: ObservableObject {
         replace(next)
     }
     private func resetSession(){
+        trimFramePreview=nil
         importTask?.cancel();importTask=nil;busy=false;importProgress=0
         selectedDrawingStrokeID=nil;selectedDrawingPointIndex=0
         placementProposal=nil;placementBaseline=nil;autosaveError=nil;cancelColorSampling();videoOutput=nil;cameraAudioTask?.cancel();cameraAudioSignature="";cameraAudioIDs=[];checkingCameraAudio=false
@@ -673,10 +675,10 @@ final class EditorStore: ObservableObject {
                 var mapped:[Clip]=[]
                 while offset<sourceDuration {
                     try Task.checkCancellation();guard projectID==document.id else{return}
+                    guard document.assets.first(where:{$0.id==asset.id})==asset else{throw DerivedMediaError.stale}
                     let chunk=min(RationalTime(value:59,timescale:1),sourceDuration-offset)
                     let requestURL=folder.appendingPathComponent(UUID().uuidString+".wav")
-                    let source=Clip(assetID:asset.id,duration:chunk,sourceStart:clip.sourceStart+offset)
-                    let request=ProjectDocument(sequence:Sequence(settings:document.sequence.settings,tracks:[Track(name:"Speech",kind:.audio,clips:[source])]),assets:[asset])
+                    let request=try AudioSourceIsolation.document(assetID:asset.id,start:clip.sourceStart+offset,duration:chunk,in:document)
                     try await media.export(ProjectSnapshot(document:request),to:requestURL,options:ExportOptions(format:.wav))
                     try Task.checkCancellation()
                     let cues=try await transcription.transcribe(url:requestURL,locale:locale)
@@ -690,7 +692,7 @@ final class EditorStore: ObservableObject {
                     try? FileManager.default.removeItem(at:requestURL)
                     offset+=chunk
                 }
-                guard projectID==document.id,document.sequence.tracks.flatMap(\.clips).first(where:{$0.id==clip.id})==clip else{error="The source clip changed. Transcribe it again with the new timing.";return}
+                guard projectID==document.id,document.assets.first(where:{$0.id==asset.id})==asset,document.sequence.tracks.flatMap(\.clips).first(where:{$0.id==clip.id})==clip else{error="The source clip changed. Transcribe it again with the new timing.";return}
                 var lanes:[[Clip]]=[]
                 for caption in mapped.sorted(by:{$0.start<$1.start}){
                     if let lane=lanes.firstIndex(where:{($0.last?.end ?? .zero)<=caption.start}){lanes[lane].append(caption)}else{lanes.append([caption])}

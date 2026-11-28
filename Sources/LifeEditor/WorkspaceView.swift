@@ -98,6 +98,7 @@ struct WorkspaceView: View {
                     Color.black
                     PlayerSurface(player:store.player)
                     ViewerOverlay(store:store)
+                    TimelineTrimFrameOverlay(store:store)
                     if store.document.sequence.tracks.isEmpty {
                         Button(action:store.importMedia) { Image(systemName:"plus.rectangle.on.rectangle").font(.system(size:30,weight:.ultraLight)).frame(width:80,height:80) }
                             .buttonStyle(.plain).foregroundStyle(.secondary).help("Import · ⌘I").accessibilityLabel("Import media")

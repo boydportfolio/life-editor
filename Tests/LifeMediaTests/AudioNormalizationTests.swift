@@ -93,6 +93,19 @@ import LifeCore
             catch AudioNormalizationError.invalidTarget { }
         }
     }
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["LIFE_RUN_MEDIA_INTEGRATION"] == "1"))
+    func peakNormalizationIgnoresVisualPropertyCurvesWithoutLosingAudioAutomation()async throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent("life-normalize-visual-"+UUID().uuidString)
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true);defer{try? FileManager.default.removeItem(at:root)}
+        let url=root.appendingPathComponent("tone.wav");try tone(url,amplitude:0.1)
+        let asset=try await MediaPipeline().probe(url).asset,effect=NativeEffectRegistry.make("life.adjust.saturation")
+        let clip=Clip(assetID:asset.id,duration:.init(value:1,timescale:1),volume:.init(baseValue:0.5),effects:[effect],propertyAnimations:[.init(property:.effectStrength,effectID:effect.id,points:[.init(time:.zero,value:0.5)])])
+        let project=ProjectDocument(sequence:.init(tracks:[.init(name:"Audio",kind:.audio,clips:[clip])]),assets:[asset])
+        let suggestion=try await MediaPipeline().suggestPeakNormalization(.init(document:project),clipID:clip.id,targetDBFS:-6)
+        #expect(abs(suggestion.measuredPeakDBFS-20*log10(0.05))<0.002)
+        #expect(abs(suggestion.expectedPeakDBFS+6)<0.000001 && !suggestion.limitedByHeadroom)
+        #expect(project.sequence.tracks[0].clips[0].propertyAnimations==clip.propertyAnimations)
+    }
     private func tone(_ url: URL, amplitude: Double) throws {
         let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
         let file = try AVAudioFile(forWriting: url, settings: format.settings.merging([AVLinearPCMIsNonInterleaved: false]) { _, new in new })

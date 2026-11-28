@@ -43,9 +43,10 @@ extension MediaPipeline {
         guard !(try await source.loadTracks(withMediaType: .audio)).isEmpty else { throw AudioNormalizationError.noAudio }
         clip.start = .zero
         clip.title = nil; clip.graphic = nil; clip.effects = nil; clip.visual = nil
+        clip.visualAnimation=nil;clip.propertyAnimations=nil
         let isolated = ProjectDocument(sequence: .init(settings: .init(width: 64, height: 64), tracks: [
             .init(name: clip.name, kind: .audio, clips: [clip])
-        ]), assets: [asset])
+        ]), assets: try MediaAssetDependencies.required(for:[asset.id],in:snapshot.document.assets))
         let firstProgress: (@MainActor @Sendable (Double) -> Void)?
         if settings.limiterEnabled { firstProgress = { value in progress?(value * 0.5) } }
         else { firstProgress = progress }

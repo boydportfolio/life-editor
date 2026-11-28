@@ -10,6 +10,11 @@ struct TrackControls:View {
             DisclosureGroup("Track",isExpanded:$expanded){
                 VStack(spacing:10){
                     TextField("Name",text:Binding(get:{self.track?.name ?? track.name},set:{store.apply(.renameTrack(trackID:track.id,name:$0))})).textFieldStyle(.roundedBorder).accessibilityLabel("Track name").disabled(track.isLocked)
+                    if !store.compatibleClipDestinationTracks.isEmpty {
+                        Menu("Move clip to track") {
+                            ForEach(store.compatibleClipDestinationTracks){destination in Button(destination.name){store.moveSelectedClip(to:destination.id)}}
+                        }.disabled(track.isLocked || store.selectedIDs.count>1 || store.placementProposal != nil)
+                    }
                     HStack{
                         Button{store.apply(.reorderTrack(trackID:track.id,to:index+1))}label:{Image(systemName:"arrow.up")}.disabled(index==store.document.sequence.tracks.count-1 || track.isLocked).help("Move track up").accessibilityLabel("Move track up")
                         Button{store.apply(.reorderTrack(trackID:track.id,to:index-1))}label:{Image(systemName:"arrow.down")}.disabled(index==0 || track.isLocked).help("Move track down").accessibilityLabel("Move track down")

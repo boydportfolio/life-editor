@@ -339,6 +339,7 @@ struct TimelineSurface: NSViewRepresentable {
         var clip:Clip; var track:Track; var origin:NSPoint; var mode:Mode; var target:Double
         var baseline:ProjectDocument?; var selectedIDs:Set<UUID> = []
         var candidate:ProjectDocument?; var failure:String?
+        var targetTrackID:UUID?
     }
     init(store:EditorStore,layout:TimelineLayout? = nil) { self.store=store;self.layout=layout ?? TimelineLayout(projectID:store.timelineDocument.id); super.init(frame:.zero); setAccessibilityElement(false); setAccessibilityRole(.group); setAccessibilityLabel("Layered timeline. Select clips by clicking; use Clip panel for keyboard positioning.");registerForDraggedTypes([.string]) }
     required init?(coder:NSCoder) { fatalError("init(coder:) unavailable") }
@@ -670,10 +671,18 @@ struct TimelineSurface: NSViewRepresentable {
             if let snap=snappedTime(target,excluding:snapExclusions(for:drag)) { target=snap.time;snapX=x(target);snapLabel=snap.label }
         }
         drag.target=target
+        if drag.mode == .move {drag.targetTrackID=trackRow(at:point.y).map{tracks[$0].id} ?? drag.track.id}
         do {drag.candidate=try proposeClipDrag(drag);drag.failure=nil}
         catch {drag.candidate=nil;drag.failure=EditorStore.message(error)}
+        store.trimFramePreview=nil
+        if drag.mode == .left || drag.mode == .right,let candidate=drag.candidate,
+           let clip=candidate.sequence.tracks.flatMap(\.clips).first(where:{$0.id==drag.clip.id}),
+           let asset=candidate.assets.first(where:{$0.id==clip.assetID}),asset.kind == .video {
+            let stamp=drag.mode == .left ? clip.start:max(clip.start,clip.end-candidate.sequence.settings.frameRate.frameDuration)
+            if let source=try? clip.checkedSourceTime(at:stamp){store.trimFramePreview = .init(asset:asset,sourceTime:source,incoming:drag.mode == .left)}
+        }
         self.drag=drag
-        if let row=tracks.firstIndex(where:{$0.id == drag.track.id}) {
+        if let row=tracks.firstIndex(where:{$0.id == (drag.targetTrackID ?? drag.track.id)}) {
             var box=rect(drag.clip,row:row)
             switch drag.mode {case .move:box.origin.x=x(target);case .left:box.origin.x=x(target);box.size.width=max(1,x(drag.clip.end.seconds)-box.minX);case .right:box.size.width=max(1,x(target)-box.minX);case .fadeIn,.fadeOut:break}
             ghost=box
@@ -681,6 +690,7 @@ struct TimelineSurface: NSViewRepresentable {
         needsDisplay=true
     }
     override func mouseUp(with event:NSEvent) {
+        store.trimFramePreview=nil
         guard store.placementProposal == nil else{cutDrag=nil;drag=nil;automationDrag=nil;transitionResize=nil;resizingTrack=nil;ghost=nil;snapX=nil;snapLabel=nil;return}
         if let gesture=cutDrag {
             guard showsDecisionLanes else{cutDrag=nil;snapX=nil;snapLabel=nil;needsDisplay=true;return}
@@ -711,6 +721,10 @@ struct TimelineSurface: NSViewRepresentable {
         switch drag.mode {
         case .move:
             let selected=drag.selectedIDs.isEmpty ? store.selectedIDs.union([drag.clip.id]):drag.selectedIDs
+            if let destination=drag.targetTrackID,destination != drag.track.id {
+                guard selected.count==1 else{throw TrackPlacementError.relationships}
+                return try TrackPlacementEditing.moving(clipID:drag.clip.id,to:destination,at:target,in:baseline)
+            }
             try editor.perform(.moveMany(clipIDs:selected,delta:target.checkedSubtracting(drag.clip.start)))
         case .left:try editor.perform(.trim(clipID:drag.clip.id,start:target,end:drag.clip.end))
         case .right:try editor.perform(.trim(clipID:drag.clip.id,start:drag.clip.start,end:target))
@@ -889,10 +903,13 @@ struct TimelineSurface: NSViewRepresentable {
         let prior=store.document;store.applyTransition(kind,left:pair.0.id,right:pair.1.id);return prior != store.document
     }
     override func keyDown(with event:NSEvent) {
-        if event.keyCode==53,drag != nil {drag=nil;ghost=nil;snapX=nil;snapLabel=nil;needsDisplay=true;return}
+        if event.keyCode==53,drag != nil {drag=nil;ghost=nil;snapX=nil;snapLabel=nil;store.trimFramePreview=nil;needsDisplay=true;return}
         if event.keyCode==53,cutDrag != nil {cutDrag=nil;snapX=nil;snapLabel=nil;needsDisplay=true;return}
 
         if store.placementProposal != nil {if event.keyCode==123{store.step(-1)}else if event.keyCode==124{store.step(1)};return}
+        if event.modifierFlags.contains(.option),(event.keyCode==123 || event.keyCode==124) {
+            store.nudgeSelectedClips(event.keyCode==123 ? -1:1,sample:event.modifierFlags.contains(.shift));return
+        }
         if event.keyCode==27 {store.selectAutomationPoint(nil);needsDisplay=true;return}
         if event.modifierFlags.contains([.command,.option]),event.charactersIgnoringModifiers=="a" {store.selectAllVisibleAutomationPoints();needsDisplay=true;return}
         if !event.isARepeat,store.panel == .multicam,let chars=event.charactersIgnoringModifiers,let digit=Int(chars),(1...9).contains(digit),store.visibleAngles.indices.contains(digit-1) {store.chooseAngle(store.visibleAngles[digit-1].id);return}
