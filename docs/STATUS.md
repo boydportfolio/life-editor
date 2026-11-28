@@ -3,7 +3,7 @@
 Pre-1.0 native Mac editor. The source preview `0.1.0-alpha.1` remains separate from
 current development and does not establish a signed consumer release.
 
-The [November 27 workflow checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md) is the latest
+The [November 28 workflow checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md) is the latest
 feature summary. [Verification](VERIFICATION.md) records actual checks and limits;
 [the requirement register](ROADMAP.md) retains unfinished scope.
 
@@ -15,19 +15,25 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
   In/Out placement; import-only organization and compatible-track dragging.
 - Move/trim/split/slip/roll/ripple/insert/overwrite, link/group/detach, ordinary track
   duplication and validated candidate feedback with cancellation/stale protection.
-- Multicam sync/correction/switching/refinement with separate persistent master audio.
+- Multicam sync/correction/switching/refinement with separate persistent master audio;
+  saved master attenuation is shared by monitoring, export and loudness measurement.
 - Beat analysis, musical grids/metronome, audio loops/crossfades, constant retiming,
   freeze extension and native prepared audio reverse/continuous varispeed ramps.
 - Fades/automation, gain/pan/channels/EQ/clip limiter, mix sample peaks and integrated
   loudness. Sample peaks are not true peaks; summed tracks can still clip.
 - Shared color/effects/transitions/adjustment layers; RGB curves/levels/HSL/white
   balance; transforms/crop; titles/captions/word timing, stickers/shapes/drawing.
-- Motion/property keys and bounded compatible key copy/paste; font previews,
-  favorites/recents and saved title/caption appearance styles.
-- Schema-12 projects with legacy migration/future-version protection, autosave and
+- Motion/property keys, editable numeric property graphs, grouped atomic interpolation,
+  and bounded compatible key copy/paste; font previews, favorites/recents and saved
+  title/caption appearance styles.
+- Schema-13 projects with legacy migration/future-version protection, autosave and
   recovery, references/relink/portable collection and protected derived sources.
 - Searchable functional settings, custom project/export resolutions and rational
   rates, named export presets/bitrates/ranges/captions and composited PNG frames.
+- Sequential batch export from immutable project snapshots, with bounded queue/history,
+  no-overwrite staged delivery and deferred quit handling.
+- SDR histogram, waveform and RGB parade scopes sampled from the current viewer frame
+  at up to 2 Hz while visible.
 
 ## Remaining work
 
@@ -35,9 +41,11 @@ The [completion plan](NEXT-STEPS.md) retains the ten workstreams. In particular:
 
 - Video reverse/speed ramps; pitch-locked variable retiming; broader loop/automation
   and source/group/multicam retiming integration.
-- Complete real-footage timeline pointer/keyboard acceptance and trim-frame feedback.
-- Visual property graphs, broader animation/preset workflows and real speech QA.
-- Master finishing/true peaks, richer compositing/tracking/stabilization/color scopes.
+- Complete real-footage timeline pointer/keyboard acceptance and broader preview
+  performance checks.
+- Broader animation/preset workflows and real speech QA.
+- Master limiting/true peaks, richer compositing, masks/tracking/stabilization and
+  calibrated/HDR scopes.
 - Broad mixed/VFR/HDR/codec/long-project and corrupt/full-disk/disconnected-drive matrix.
 - Full keyboard/VoiceOver/Reduce Motion, musician/student usability, M1 16GB and
   adaptive-quality measurements, and all three demonstrated owner workflows.

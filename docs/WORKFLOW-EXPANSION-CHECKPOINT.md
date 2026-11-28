@@ -103,6 +103,54 @@ but native window automation returns `cgWindowNotFound`; no fresh manual pointer
 keyboard or VoiceOver acceptance is claimed and no product screenshot is published.
 
 Video reverse/speed ramps, pitch-locked variable retiming, crossfades over existing
-volume curves, visual property graphs, richer masks/tracking/stabilization, master
-mix finishing, broad format/failure/performance matrices, real speech and usability
-remain open. The checkpoint does not establish 1.0 or signed/notarized distribution.
+volume curves, broader animation/preset workflows, richer masks/tracking/
+stabilization, master limiting/true peaks, broad format/failure/performance
+matrices, real speech and usability remain open. The checkpoint does not establish
+1.0 or signed/notarized distribution.
+
+## November 28 continuation
+
+This update extends the November 27 checkpoint. The final full native/helper
+integration run passed **440 tests across 15 suites in 57.839 seconds**, including
+regression checks for stale scope results and immediate panel restart. The two
+optional skips are listed in [VERIFICATION.md](VERIFICATION.md).
+
+### Timeline and visual control
+
+- The numeric property graph displays evaluated linear, eased and hold curves.
+  Multi-key edits preview locally and commit as one undoable change, with bounds,
+  crossing and stale-document checks. Group interpolation validates and publishes
+  one replacement document.
+- A single ordinary, unlinked and ungrouped clip can move between unlocked tracks
+  of the same kind when the destination is valid. Option-arrow nudges by frames;
+  Option-Shift-arrow nudges audio by samples. Source trim-frame preview is bounded
+  and coalesces requests while keeping only the newest pending frame.
+- Source-only speech isolation prepares from neutral source audio, bypassing project
+  master gain, track mute and other project mix processing. Peak normalization keeps
+  required source dependencies and removes incompatible visual/property curves.
+
+### Master audio and export queue
+
+- Schema 13 adds saved master attenuation from −60 to 0 dB. The value is applied
+  consistently to playback, export and loudness measurement. Loudness review can
+  apply attenuation with a sample-peak headroom option; there is no master boost,
+  master limiter or true-peak guarantee.
+- Batch export snapshots the project and options per item, runs sequentially by
+  default, admits at most 32 unfinished jobs and retains at most 128 history items.
+  Each render stages to a unique temporary path and moves into place without
+  replacing a destination that appeared after enqueue. Cancellation waits for
+  renderer cleanup; quit can wait for active exports or cancel and wait before exit.
+
+### Video scopes
+
+The viewer offers histogram, waveform and RGB parade views from the current
+composited frame, sampled only while the panel is visible at up to 2 Hz. The bounded
+analysis represents sampled SDR Rec.709 code values; it is not calibrated, HDR-aware
+or a full-resolution measurement instrument. Scope display does not modify the
+project.
+
+The final optimized app build passed in 38.09 seconds with strict signing and helper
+verification. No fresh manual UI acceptance, public screenshot, hosted CI run or
+release is claimed.
+The wider format, failure, accessibility, usability and performance gates remain
+open.

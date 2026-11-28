@@ -3,7 +3,34 @@
 Host: macOS 15.6, Apple M4, 16 GB; Swift 6.2.3 CLT compiler/SDK.
 This is not an M1 benchmark. No usability or performance target is claimed met.
 
-## Latest run: running-app workflow and interface audit, 2026-11-04
+## November 28 — workflow expansion
+
+The [workflow continuation checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md) records
+the integrated scope. The final complete native/helper run passes **440 tests
+across 15 suites in 57.839 seconds** using:
+
+```sh
+LIFE_HELPER_DIRECTORY="$PWD/.local-helpers" LIFE_RUN_MEDIA_INTEGRATION=1 scripts/test.sh --no-parallel
+```
+
+The optional tests `driftSparseLongHeldBFrameRangeExportDiagnostic` and
+`generateRenderedProjectGallery` are skipped. Review found and verified fixes for
+stale scope results after seeks/rebuilds and immediate panel restart. The final
+suite includes the new validity and lifecycle regression check. The preceding run
+passed 439 tests in 56.956 seconds.
+
+The final optimized `scripts/build-app.sh` passes in 38.09 seconds, including
+strict ad-hoc signature and pinned helper checks, with both reviewed scope fixes.
+Native window automation remains
+unavailable (`cgWindowNotFound`); there is no fresh manual UI acceptance or product
+screenshot. Hosted CI was not rerun, and no push, tag or release was made.
+
+The new scopes sample SDR Rec.709 code values at bounded resolution while visible;
+these checks do not establish calibrated or HDR measurement. The suite also does
+not close real-footage usability, VoiceOver, M1 performance or broad failure and
+format-compatibility gates.
+
+## Previous run: running-app workflow and interface audit, 2026-11-04
 
 Full native/helper verification passes: **316 tests across 15 suites in 59.634
 seconds**. The optimized app, strict ad-hoc signature and pinned helper checks pass.

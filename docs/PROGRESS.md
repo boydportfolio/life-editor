@@ -149,3 +149,14 @@ source recipes and portable dependencies. Full native/helper checks pass 406 tes
 across 15 suites; see VERIFICATION.md for the final build and inspection limitations.
 Video retiming and the remaining broad phase gates stay open; no overall percentage
 or 1.0 completion claim is made.
+
+
+November 28 implementation: the [workflow expansion checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md)
+extends the media library, music, timeline interaction and settings work with numeric
+property graphs, cross-track moves and nudges, source-frame trim preview, neutral
+source-only speech isolation, schema-13 master attenuation and a bounded sequential
+batch-export queue. The viewer adds sampled SDR histogram, waveform and RGB parade
+scopes. The final complete native/helper run passes 440 tests across 15 suites in
+57.839 seconds, including fixes for two reviewed scope lifecycle edge cases. See
+[VERIFICATION.md](VERIFICATION.md) for precise evidence and limitations. Broad
+release gates remain open; no overall percentage, push, tag or 1.0 claim is made.

@@ -43,12 +43,15 @@ or add timed emoji and transparent
 image stickers from the toolbar. Animate framing, crop and rotation with motion keys,
 and choose a portrait, square, landscape or 4:5 project canvas. Social safe guides
 stay out of exports. Star favorite filters or drag a filter onto a timeline clip.
-Use Animate to select, copy and paste property keys between compatible clips.
+Use Animate to select, copy and paste property keys between compatible clips,
+or shape their timing and values in the property graph. Inspect the composited
+viewer with sampled SDR histograms, waveforms and an RGB parade.
 
 Audio clips can repeat with adjustable linear or equal-power crossfades. Prepare
 reverse audio or a continuous varispeed ramp, audition it, then apply it as an
 editable recipe; detached camera audio is supported. Video reverse and speed
-ramps remain on the roadmap.
+ramps remain on the roadmap. Measure integrated loudness and apply reviewed
+master attenuation to lower the whole mix.
 
 Projects save as `.lifeedit` packages. Reference your originals or collect media
 into a portable project. Preview and export use the same compositor; exports use
@@ -62,7 +65,9 @@ and reusable text styles, or favorite fonts and preview them with your own words
 
 Export video as H.264, HEVC or ProRes, or audio as WAV, AIFF or M4A. Choose the whole
 sequence or a range, with captions burned in or a clean picture plus separately
-exported SRT. Export a composited frame as PNG from the File menu. See the [tested formats](docs/FORMATS.md) for import coverage.
+exported SRT. Queue several saved delivery presets from File > Batch Export;
+each job retains its own edit snapshot and writes a new file. Export a composited
+frame as PNG from the File menu. See the [tested formats](docs/FORMATS.md) for import coverage.
 
 ## Build and try it
 
