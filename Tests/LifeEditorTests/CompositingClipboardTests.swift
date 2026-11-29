@@ -6,7 +6,7 @@ import LifeCore
 
 @MainActor @Test func compositingClipboardPreservesMasksKeysAndRejectsFutureOrMissingSchema()throws {
     let source=EditorStore(),clip=Clip(duration:.init(value:2,timescale:1),title:.init(text:"Composited"),mask:.init(shape:.ellipse,feather:0.1,inverted:true),chromaKey:.init(color:.blue,spill:0.7))
-    source.replace(ProjectDocument(sequence:.init(tracks:[.init(name:"Title",kind:.title,clips:[clip])])));source.selection=clip.id
+    source.replace(ProjectDocument(sequence:.init(tracks:[.init(name:"Title",kind:.title,clips:[clip],blendMode:.screen)])));source.selection=clip.id
     let board=NSPasteboard(name:.init(UUID().uuidString));defer{board.releaseGlobally()}
     #expect(source.copySelection(to:board))
     #expect(board.data(forType:.init("org.lifeeditor.clips"))==nil) // Legacy builds cannot silently strip new semantics.
@@ -24,6 +24,7 @@ import LifeCore
     board.setData(data,forType:EditorStore.clipClipboardType);target.pasteSelection(from:board)
     let pasted=try #require(target.document.sequence.tracks.first?.clips.first)
     #expect(pasted.id != clip.id && pasted.mask==clip.mask && pasted.chromaKey==clip.chromaKey)
+    #expect(target.document.sequence.tracks.first?.blendMode == .screen)
     try target.document.validate();target.undo();#expect(target.document==baseline)
 }
 

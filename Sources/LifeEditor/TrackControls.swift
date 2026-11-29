@@ -4,12 +4,18 @@ import LifeCore
 struct TrackControls:View {
     @ObservedObject var store:EditorStore
     @State private var expanded=false
+    init(store:EditorStore,expanded:Bool=false){self.store=store;_expanded=State(initialValue:expanded)}
     private var track:Track?{store.document.sequence.tracks.first{$0.clips.contains{$0.id==store.selection}}}
     var body:some View{
         if let track,let index=store.document.sequence.tracks.firstIndex(where:{$0.id==track.id}){
             DisclosureGroup("Track",isExpanded:$expanded){
                 VStack(spacing:10){
                     TextField("Name",text:Binding(get:{self.track?.name ?? track.name},set:{store.apply(.renameTrack(trackID:track.id,name:$0))})).textFieldStyle(.roundedBorder).accessibilityLabel("Track name").disabled(track.isLocked)
+                    if track.kind != .audio,track.kind != .adjustment {
+                        Picker("Blend",selection:Binding(get:{self.track?.blendMode ?? .normal},set:{store.setTrackBlendMode($0,trackID:track.id)})){
+                            ForEach(TrackBlendMode.allCases,id:\.self){mode in Text(mode.displayName).tag(mode)}
+                        }.disabled(track.isLocked).accessibilityLabel("Track blend mode").help("Blend every clip on this track with the picture below")
+                    }
                     if !store.compatibleClipDestinationTracks.isEmpty {
                         Menu("Move clip to track") {
                             ForEach(store.compatibleClipDestinationTracks){destination in Button(destination.name){store.moveSelectedClip(to:destination.id)}}

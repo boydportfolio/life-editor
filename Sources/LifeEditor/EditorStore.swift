@@ -522,7 +522,7 @@ final class EditorStore: ObservableObject {
     static let clipClipboardType=NSPasteboard.PasteboardType("org.lifeeditor.clips.v2")
     @discardableResult func copySelection(to board:NSPasteboard = .general)->Bool {
         if textAction("copy:"){return true}
-        let clips=document.sequence.tracks.flatMap{track in track.clips.filter{selectedIDs.contains($0.id)}.map{ClipboardClip(clip:$0,kind:track.kind,trackName:track.name)}}
+        let clips=document.sequence.tracks.flatMap{track in track.clips.filter{selectedIDs.contains($0.id)}.map{ClipboardClip(clip:$0,kind:track.kind,trackName:track.name,blendMode:track.blendMode)}}
         var used=Set(clips.compactMap{$0.clip.assetID})
         for asset in document.assets where used.contains(asset.id) {
             if let source=asset.derivation?.sourceAssetID {used.insert(source)}
@@ -543,7 +543,7 @@ final class EditorStore: ObservableObject {
                 guard (1...ProjectDocument.currentVersion).contains(version) else{throw DocumentError.unsupportedVersion(version)}
             }else if modern != nil{throw DocumentError.invalidTiming}
             guard !payload.clips.isEmpty,payload.clips.count<=10_000,payload.assets.count<=10_000 else{throw DocumentError.invalidTiming}
-            let input=ProjectDocument(sequence:.init(settings:document.sequence.settings,tracks:payload.clips.map{Track(name:$0.trackName,kind:$0.kind,clips:[$0.clip])}),assets:payload.assets)
+            let input=ProjectDocument(sequence:.init(settings:document.sequence.settings,tracks:payload.clips.map{Track(name:$0.trackName,kind:$0.kind,clips:[$0.clip],blendMode:$0.blendMode)}),assets:payload.assets)
             try input.validate()
             var used=Set(payload.clips.compactMap{$0.clip.assetID})
             for asset in payload.assets where used.contains(asset.id) {
@@ -577,7 +577,7 @@ final class EditorStore: ObservableObject {
                 if let id=clip.assetID{clip.assetID=assets[id]}
                 if let id=clip.linkID{if links[id]==nil{links[id]=UUID()};clip.linkID=links[id]}
                 if let id=clip.groupID{if groups[id]==nil{groups[id]=UUID()};clip.groupID=groups[id]}
-                next.sequence.tracks.append(Track(name:item.trackName,kind:item.kind,clips:[clip]));inserted.insert(clip.id)
+                next.sequence.tracks.append(Track(name:item.trackName,kind:item.kind,clips:[clip],blendMode:item.blendMode));inserted.insert(clip.id)
             }
             try next.validate()
             replace(next)
@@ -1103,7 +1103,7 @@ final class EditorStore: ObservableObject {
     }
 }
 
-private struct ClipboardClip:Codable{var clip:Clip;var kind:TrackKind;var trackName:String}
+private struct ClipboardClip:Codable{var clip:Clip;var kind:TrackKind;var trackName:String;var blendMode:TrackBlendMode?=nil}
 private struct ClipClipboard:Codable{var projectVersion:Int? = ProjectDocument.currentVersion;var clips:[ClipboardClip];var assets:[MediaAsset]}
 
 struct CameraSyncCandidate:Identifiable {
