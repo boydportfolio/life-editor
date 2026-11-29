@@ -88,6 +88,7 @@ final class LifeVideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendab
         if let title = clip.title { foreground = TitleRenderer.animated(foreground, title: title, localTime: time - clip.start, canvas: canvas) }
         let localTime = max(.zero, min(clip.duration, time - clip.start))
         foreground = EffectRenderer.apply(clip.effects ?? [], to: foreground, time: time - clip.start + (clip.freezeFrame?.effectTimeOffset ?? .zero), sourceSeconds:CamcorderDateRenderer.sourceSeconds(for:layer.clip,at:time))
+        foreground = ClipMaskRenderer.apply(clip.mask, to: foreground, canvas: canvas)
         foreground = EffectRenderer.transform(foreground, visual: clip.visualAnimation == nil ? clip.visual:clip.visualTransform(at:time-clip.start), canvas: canvas)
         let opacity = max(0, min(1, clip.opacity.value(at: localTime)))
         return foreground.applyingFilter("CIColorMatrix", parameters: ["inputAVector": CIVector(x: 0, y: 0, z: 0, w: opacity)])

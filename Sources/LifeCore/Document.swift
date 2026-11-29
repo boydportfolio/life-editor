@@ -49,9 +49,10 @@ public struct Clip: Identifiable, Codable, Equatable, Sendable {
     public var freezeFrame:FreezeFrameContent?
     public var visualAnimation:VisualAnimation?
     public var propertyAnimations:[PropertyAnimation]?
+    public var mask:ClipMask?
     public var effects: [EffectInstance]?; public var visual: VisualTransform?; public var graphic: GraphicContent?; public var audio: AudioSettings?
-    public init(id: UUID = UUID(), name: String = "Clip", assetID: UUID? = nil, start: RationalTime = .zero, duration: RationalTime, sourceStart: RationalTime = .zero, speed: Double = 1, preservesPitch: Bool = true, linkID: UUID? = nil, volume: AutomationEnvelope = .init(), opacity: AutomationEnvelope = .init(), title: TitleContent? = nil, effects: [EffectInstance]? = nil, visual: VisualTransform? = nil, groupID: UUID? = nil, audioEnabled:Bool? = nil, graphic: GraphicContent? = nil, audio: AudioSettings? = nil, freezeFrame:FreezeFrameContent? = nil, visualAnimation:VisualAnimation? = nil, propertyAnimations:[PropertyAnimation]? = nil) {
-        self.id=id; self.name=name; self.assetID=assetID; self.start=start; self.duration=duration; self.sourceStart=sourceStart; self.speed=speed; self.preservesPitch=preservesPitch; self.linkID=linkID; self.volume=volume; self.opacity=opacity; self.title=title; self.effects=effects; self.visual=visual;self.audioEnabled=audioEnabled; self.groupID=groupID; self.graphic=graphic; self.audio=audio;self.freezeFrame=freezeFrame;self.visualAnimation=visualAnimation;self.propertyAnimations=propertyAnimations
+    public init(id: UUID = UUID(), name: String = "Clip", assetID: UUID? = nil, start: RationalTime = .zero, duration: RationalTime, sourceStart: RationalTime = .zero, speed: Double = 1, preservesPitch: Bool = true, linkID: UUID? = nil, volume: AutomationEnvelope = .init(), opacity: AutomationEnvelope = .init(), title: TitleContent? = nil, effects: [EffectInstance]? = nil, visual: VisualTransform? = nil, groupID: UUID? = nil, audioEnabled:Bool? = nil, graphic: GraphicContent? = nil, audio: AudioSettings? = nil, freezeFrame:FreezeFrameContent? = nil, visualAnimation:VisualAnimation? = nil, propertyAnimations:[PropertyAnimation]? = nil, mask:ClipMask? = nil) {
+        self.id=id; self.name=name; self.assetID=assetID; self.start=start; self.duration=duration; self.sourceStart=sourceStart; self.speed=speed; self.preservesPitch=preservesPitch; self.linkID=linkID; self.volume=volume; self.opacity=opacity; self.title=title; self.effects=effects; self.visual=visual;self.audioEnabled=audioEnabled; self.groupID=groupID; self.graphic=graphic; self.audio=audio;self.freezeFrame=freezeFrame;self.visualAnimation=visualAnimation;self.propertyAnimations=propertyAnimations;self.mask=mask
     }
     public var end: RationalTime { start + duration }
     public func checkedSourceTime(at sequenceTime: RationalTime) throws -> RationalTime {
@@ -126,7 +127,7 @@ public struct Sequence: Codable, Equatable, Sendable {
     public var duration: RationalTime { tracks.flatMap(\.clips).map(\.end).max() ?? .zero }
 }
 public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
-    public static let currentVersion = 13
+    public static let currentVersion = 14
     public var version: Int; public var id: UUID; public var name: String; public var sequence: Sequence; public var assets: [MediaAsset]
     /// Optional organization and source selections; does not change timeline rendering.
     public var library: MediaLibrary?
@@ -150,6 +151,7 @@ public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
             guard grid.isValid else { throw DocumentError.invalidTiming }
         }
         let adjustmentIDs=Set(sequence.tracks.filter{$0.kind == .adjustment}.flatMap(\.clips).map(\.id))
+        let audioTrackIDs=Set(sequence.tracks.filter{$0.kind == .audio}.flatMap(\.clips).map(\.id))
         let clips=sequence.tracks.flatMap(\.clips)
         guard Set(clips.map(\.id)).count == clips.count, Set(sequence.tracks.map(\.id)).count == sequence.tracks.count, Set(assets.map(\.id)).count == assets.count else { throw DocumentError.duplicateID }
         func validTime(_ time: RationalTime, signed: Bool = false) -> Bool {
@@ -170,6 +172,14 @@ public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
                 guard clip.title == nil, graphic.isValid else { throw DocumentError.invalidTiming }
             }
             if let visual=clip.visual, !visual.isValid { throw DocumentError.invalidTiming }
+            if let mask=clip.mask {
+                let assetKind=assets.first(where:{$0.id==clip.assetID})?.kind
+                guard mask.isValid, !audioTrackIDs.contains(clip.id), !adjustmentIDs.contains(clip.id),
+                      assetKind != .audio,
+                      clip.title != nil || clip.graphic != nil || assetKind == .video || assetKind == .image else {
+                    throw DocumentError.invalidTiming
+                }
+            }
             if let animation=clip.visualAnimation {
                 guard !adjustmentIDs.contains(clip.id), animation.isValid,
                       validTime(try animation.elapsedTime(at:clip.duration),signed:true) else { throw DocumentError.invalidTiming }
