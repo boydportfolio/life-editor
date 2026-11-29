@@ -3,6 +3,37 @@
 Host: macOS 15.6, Apple M4, 16 GB; Swift 6.2.3 CLT compiler/SDK.
 This is not an M1 benchmark. No usability or performance target is claimed met.
 
+## November 29 — compositing and clipboard
+
+The [compositing checkpoint](COMPOSITING-CHECKPOINT.md) integrates static masks,
+basic green/blue chroma key, ten track blend modes and protected clipboard data.
+The final native/helper suite passes **472 tests across 15 suites in 57.578
+seconds** (`/tmp/life-compositing-full.log`) using:
+
+```sh
+LIFE_HELPER_DIRECTORY="$PWD/.local-helpers" LIFE_RUN_MEDIA_INTEGRATION=1 scripts/test.sh --no-parallel
+```
+
+The optional tests `driftSparseLongHeldBFrameRangeExportDiagnostic` and
+`generateRenderedProjectGallery` remain skipped. The earlier mask-only checkpoint
+passed 452 tests in 58.384 seconds. Focused checks passed 20 compositing/audio tests,
+21 clipboard tests and 12 blend/clipboard tests.
+
+Coverage includes geometry/alpha/feather/inversion, independent blend formulae,
+transition-pair ordering, key/mask interaction, legacy migration/future rejection,
+undo/locks/stale gestures, clipboard preservation, audio isolation and decoded
+native preview/ProRes agreement. Absolute blend checks use actual color-managed
+graphic inputs and decoded BGRA interpreted explicitly as Rec.709. Literal sRGB
+assumptions and image-generator display-profile conversions are not the oracle.
+
+The optimized `scripts/build-app.sh` passes in **50.98 seconds**, including strict
+ad-hoc app/helper signatures and pinned LGPL helper configuration/inventory
+verification (`/tmp/life-compositing-build.log`). The generated app is updated in
+`dist/Life Editor.app`. No fresh manual pointer, keyboard or VoiceOver acceptance
+is claimed; the earlier inspection returned `cgWindowNotFound`. No
+public screenshot, hosted CI run, push, tag or release is added. Broad real-footage,
+accessibility, performance and distribution gates remain open.
+
 ## November 28 — workflow expansion
 
 The [workflow continuation checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md) records

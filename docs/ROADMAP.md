@@ -120,10 +120,24 @@ until a checkpoint records complete behavior and verification.
 - [ ] Accessible direct Save/Save As/project configuration; separate named-project autosave and crash recovery preferences.
 - [ ] Visual property curve editing and reusable user title/caption/motion styles; font discovery and missing-font replacement.
 - [ ] Master output processing/true peaks/loudness targets; optional local voiceover, speech cleanup and ducking.
-- [ ] Basic masks/chroma key/blend modes, stabilization/tracking, LUTs and color scopes as subsequent competitive additions.
+
+## November 29 compositing additions
+
+- [x] Static rectangle/ellipse clip masks with normalized geometry, inversion,
+  feathering, viewer editing, persistence and undo.
+- [x] Basic green/blue chroma key with tolerance, softness, spill reduction, bypass
+  and native preview/export checks.
+- [x] Ten track blend modes, transition-pair composition, persistence, duplication
+  and versioned clipboard round-trip; see the [compositing checkpoint](COMPOSITING-CHECKPOINT.md).
+- [ ] Broader chroma-key edge-quality acceptance, custom key colors, animation,
+  tracking and stabilization.
+- [ ] LUTs and calibrated/HDR scopes as subsequent competitive additions.
 - [ ] Saved export presets, bitrate/quality controls and estimates; explicit ranges, batch delivery and still-frame export.
 
 Existing phase requirements and release gates above continue to apply.
+
+The November 29 [compositing checkpoint](COMPOSITING-CHECKPOINT.md) records the
+static masks, basic chroma key, track blend modes and their remaining limits.
 
 
 Implemented November 27 slices are detailed in the

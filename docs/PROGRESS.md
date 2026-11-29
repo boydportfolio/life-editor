@@ -160,3 +160,14 @@ scopes. The final complete native/helper run passes 440 tests across 15 suites i
 57.839 seconds, including fixes for two reviewed scope lifecycle edge cases. See
 [VERIFICATION.md](VERIFICATION.md) for precise evidence and limitations. Broad
 release gates remain open; no overall percentage, push, tag or 1.0 claim is made.
+
+
+November 29 compositing: the [compositing checkpoint](COMPOSITING-CHECKPOINT.md)
+adds rectangle/ellipse masks with inversion, feathering and undoable viewer
+move/resize, basic green/blue chroma key, and ten track blend modes. Schema 16,
+track duplication and versioned clipboard payloads preserve the new settings;
+audio detachment and normalization keep visual controls out of audio-only paths.
+The final suite passes 472 tests across 15 suites in 57.578 seconds, including
+saved native preview/export checks and independent blend/alpha formulae. Optimized
+build evidence is recorded in [VERIFICATION.md](VERIFICATION.md). Manual UI
+acceptance and broad compositing/release gates remain open.

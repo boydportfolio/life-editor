@@ -3,7 +3,7 @@
 Pre-1.0 native Mac editor. The source preview `0.1.0-alpha.1` remains separate from
 current development and does not establish a signed consumer release.
 
-The [November 28 workflow checkpoint](WORKFLOW-EXPANSION-CHECKPOINT.md) is the latest
+The [November 29 compositing checkpoint](COMPOSITING-CHECKPOINT.md) is the latest
 feature summary. [Verification](VERIFICATION.md) records actual checks and limits;
 [the requirement register](ROADMAP.md) retains unfinished scope.
 
@@ -23,10 +23,12 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
   loudness. Sample peaks are not true peaks; summed tracks can still clip.
 - Shared color/effects/transitions/adjustment layers; RGB curves/levels/HSL/white
   balance; transforms/crop; titles/captions/word timing, stickers/shapes/drawing.
+- Static rectangle/ellipse clip masks with inversion, feathering, inspector values
+  and direct viewer move/resize controls.
 - Motion/property keys, editable numeric property graphs, grouped atomic interpolation,
   and bounded compatible key copy/paste; font previews, favorites/recents and saved
   title/caption appearance styles.
-- Schema-13 projects with legacy migration/future-version protection, autosave and
+- Schema-16 projects with legacy migration/future-version protection, autosave and
   recovery, references/relink/portable collection and protected derived sources.
 - Searchable functional settings, custom project/export resolutions and rational
   rates, named export presets/bitrates/ranges/captions and composited PNG frames.
@@ -34,6 +36,9 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
   no-overwrite staged delivery and deferred quit handling.
 - SDR histogram, waveform and RGB parade scopes sampled from the current viewer frame
   at up to 2 Hz while visible.
+- Green/blue chroma key with tolerance, softness, spill reduction and bypass;
+  ten track blend modes shared by preview/export, transitions, duplication and
+  versioned clip clipboard round-trips.
 
 ## Remaining work
 
@@ -44,8 +49,8 @@ The [completion plan](NEXT-STEPS.md) retains the ten workstreams. In particular:
 - Complete real-footage timeline pointer/keyboard acceptance and broader preview
   performance checks.
 - Broader animation/preset workflows and real speech QA.
-- Master limiting/true peaks, richer compositing, masks/tracking/stabilization and
-  calibrated/HDR scopes.
+- Master limiting/true peaks, animated/custom masks, chroma-key edge quality,
+  tracking/stabilization, LUTs and calibrated/HDR scopes.
 - Broad mixed/VFR/HDR/codec/long-project and corrupt/full-disk/disconnected-drive matrix.
 - Full keyboard/VoiceOver/Reduce Motion, musician/student usability, M1 16GB and
   adaptive-quality measurements, and all three demonstrated owner workflows.

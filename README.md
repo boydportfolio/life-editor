@@ -38,8 +38,9 @@ Drag cut boundaries in the timeline or refine them numerically.
 Duplicate an ordinary track to try an independent version of its edit.
 
 Adjust RGB curves, levels and selective HSL, edit drawing strokes directly, and
-match caption styles across a track. Choose installed font families and weights,
-or add timed emoji and transparent
+apply editable rectangle or ellipse masks to clips. Key green or blue screens,
+or blend visual tracks with Multiply, Screen and other modes. Match caption styles across a
+track. Choose installed font families and weights, or add timed emoji and transparent
 image stickers from the toolbar. Animate framing, crop and rotation with motion keys,
 and choose a portrait, square, landscape or 4:5 project canvas. Social safe guides
 stay out of exports. Star favorite filters or drag a filter onto a timeline clip.
@@ -107,7 +108,9 @@ creative toolkit remain on the roadmap.
 
 [Current progress](docs/PROGRESS.md) separates working features from remaining
 work. [Verification](docs/VERIFICATION.md) records actual test results and their
-limits. [Phase 3](docs/PHASE3.md) lays out the creator-toolkit delivery plan.
+limits. The [compositing checkpoint](docs/COMPOSITING-CHECKPOINT.md) describes
+clip masks and current validation. [Phase 3](docs/PHASE3.md) lays out the
+creator-toolkit delivery plan.
 The [first public preview](docs/PUBLIC-PREVIEW.md) tracks
 release checks and signing status tracked separately from the full 1.0 roadmap.
 
