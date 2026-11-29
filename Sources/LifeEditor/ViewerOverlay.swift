@@ -18,7 +18,7 @@ struct ViewerOverlay:View {
                     if NSEvent.modifierFlags.contains(.shift),let current=active.firstIndex(where:{$0.clip.id==store.selection}),current+1<active.count {store.selection=active[current+1].clip.id}
                     else {store.selection=active.first?.clip.id}
                 }
-                if !store.samplingColor,store.drawingMode==0,let clip=store.selectedClip,store.document.sequence.tracks.first(where:{$0.clips.contains(where:{$0.id==clip.id})})?.kind != .audio,clip.start.seconds<=store.playhead,store.playhead<clip.end.seconds {
+                if !store.samplingColor,!store.editingMask,store.drawingMode==0,let clip=store.selectedClip,store.document.sequence.tracks.first(where:{$0.clips.contains(where:{$0.id==clip.id})})?.kind != .audio,clip.start.seconds<=store.playhead,store.playhead<clip.end.seconds {
                     let visual=store.selectedEvaluatedVisual
                     let isTitle=clip.title != nil
                     let position=ViewerTransformGeometry.center(title:clip.title,visual:visual,canvas:canvas,origin:origin)
@@ -46,6 +46,9 @@ struct ViewerOverlay:View {
                     if editingText,isTitle {
                         TextField("Text",text:Binding(get:{store.selectedClip?.title?.text ?? ""},set:{v in store.editSelected{$0.title?.text=v}}),axis:.vertical).textFieldStyle(.roundedBorder).frame(width:min(400,box.width)).position(position).onSubmit{editingText=false}
                     }
+                }
+                if store.editingMask,!store.samplingColor,store.drawingMode==0 {
+                    ViewerMaskOverlay(store:store,canvas:canvas,origin:origin)
                 }
                 if !store.samplingColor,(1...3).contains(store.drawingMode) {
                     Color.clear.contentShape(Rectangle()).gesture(DragGesture(minimumDistance:0).onChanged{value in
@@ -81,7 +84,7 @@ struct ViewerOverlay:View {
                     VStack{HStack{Label("Sample color",systemImage:"eyedropper").font(.caption);Spacer();Button{store.cancelColorSampling()}label:{Image(systemName:"xmark")}.help("Cancel color sampling · Esc").accessibilityLabel("Cancel color sampling")};Spacer()}.padding(12)
                 }
             }
-        }.onExitCommand{if store.placementProposal != nil{store.cancelPlacement()}else{store.cancelColorSampling()}}.allowsHitTesting(store.panel != .multicam || store.samplingColor)
+        }.onExitCommand{if store.editingMask{store.editingMask=false}else if store.placementProposal != nil{store.cancelPlacement()}else{store.cancelColorSampling()}}.allowsHitTesting(store.panel != .multicam || store.samplingColor)
     }
 }
 

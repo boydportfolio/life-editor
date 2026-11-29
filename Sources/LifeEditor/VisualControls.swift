@@ -20,6 +20,7 @@ struct VisualControls:View {
     var body:some View {
         VStack(spacing:8){
             VisualAnimationControls(store:store)
+            MaskControls(store:store)
             HStack{
                 Picker("Crop",selection:Binding(get:{aspect},set:{value in setAspect(value)})){
                     ForEach(CropAspect.allCases,id:\.self){Text($0.rawValue).tag($0)}

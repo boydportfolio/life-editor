@@ -67,6 +67,7 @@ final class EditorStore: ObservableObject {
     var timelineDocument:ProjectDocument{placementProposal?.document ?? document}
     @Published var selectedTransition:UUID?{didSet{if oldValue != selectedTransition{cancelColorSampling()}}}
     @Published var selectedIDs:Set<UUID>=[]
+    @Published var editingMask=false
     @Published var selectedVisualKeyIDs=Set<UUID>()
     @Published var selectedAutomationPointIDs=Set<UUID>()
     @Published var selectedAutomationPoint:UUID?{didSet{
@@ -74,7 +75,7 @@ final class EditorStore: ObservableObject {
         else{selectedAutomationPointIDs=[]}
     }}
     @Published var automationLane:AutomationLane = .volume{didSet{if oldValue != automationLane{selectedAutomationPoint=nil}}}
-    @Published var selection: UUID? {didSet{if let selection {if !selectedIDs.contains(selection){selectedIDs=[selection]}}else{selectedIDs=[]};if oldValue != selection{selectedVisualKeyIDs=[];cancelColorSampling();selectedAutomationPoint=nil;selectedDrawingStrokeID=nil;selectedDrawingPointIndex=0;automationLane=selectedUsesOpacity ? .opacity:.volume}}}
+    @Published var selection: UUID? {didSet{if let selection {if !selectedIDs.contains(selection){selectedIDs=[selection]}}else{selectedIDs=[]};if oldValue != selection{editingMask=false;selectedVisualKeyIDs=[];cancelColorSampling();selectedAutomationPoint=nil;selectedDrawingStrokeID=nil;selectedDrawingPointIndex=0;automationLane=selectedUsesOpacity ? .opacity:.volume}}}
     @Published var playheadTime:RationalTime = .zero
     @Published var trimFramePreview:TrimFramePreview?
     var playhead:Double {get{playheadTime.seconds}set{playheadTime=time(newValue,audio:true)}}
@@ -581,7 +582,7 @@ final class EditorStore: ObservableObject {
     func detachAudio(){
         guard let clip=selectedClip,let id=clip.assetID,document.assets.first(where:{$0.id==id})?.kind == .video,(clip.audioEnabled ?? true) else{return}
         guard !document.sequence.tracks.contains(where:{$0.isLocked && $0.clips.contains(where:{$0.id==clip.id})}) else{error="Unlock the track to edit.";return}
-        var next=document;var audio=clip;audio.id=UUID();audio.name+=" Audio";audio.effects=nil;audio.visual=nil;audio.visualAnimation=nil;audio.propertyAnimations=nil;audio.groupID=nil;audio.linkID=nil;audio.audioEnabled=true
+        var next=document;var audio=clip;audio.id=UUID();audio.name+=" Audio";audio.effects=nil;audio.visual=nil;audio.mask=nil;audio.visualAnimation=nil;audio.propertyAnimations=nil;audio.groupID=nil;audio.linkID=nil;audio.audioEnabled=true
         for t in next.sequence.tracks.indices {if let c=next.sequence.tracks[t].clips.firstIndex(where:{$0.id==clip.id}){next.sequence.tracks[t].clips[c].audioEnabled=false;next.sequence.tracks[t].clips[c].linkID=nil}}
         next.sequence.tracks.append(Track(name:audio.name,kind:.audio,clips:[audio]));replace(next)
     }
