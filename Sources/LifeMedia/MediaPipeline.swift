@@ -321,12 +321,12 @@ extension RationalTime {
                 }
                 if let title = clip.title, !track.isHidden {
                     layers.append(RenderLayer(trackID: nil, clip: clip, transform: .identity,
-                                              titleImage: TitleRenderer.image(title, size: size), renderStart: renderStart, renderEnd: renderEnd))
+                                              titleImage: TitleRenderer.image(title, size: size), renderStart: renderStart, renderEnd: renderEnd, blendMode: track.blendMode))
                     continue
                 }
                 if let graphic = clip.graphic, !track.isHidden {
                     guard let image = GraphicRenderer.image(graphic, size: size) else { throw MediaError.unsupported(clip.name) }
-                    layers.append(RenderLayer(trackID: nil, clip: clip, transform: .identity, titleImage: image, renderStart: renderStart, renderEnd: renderEnd))
+                    layers.append(RenderLayer(trackID: nil, clip: clip, transform: .identity, titleImage: image, renderStart: renderStart, renderEnd: renderEnd, blendMode: track.blendMode))
                     continue
                 }
                 guard let assetID = clip.assetID else { continue }
@@ -335,7 +335,7 @@ extension RationalTime {
                 if let frozen=clip.freezeFrame {
                     if !track.isHidden {
                         let image=try await frozenFrameImage(asset:reference,time:frozen.sourceTime,size:size)
-                        layers.append(RenderLayer(trackID:nil,clip:clip,transform:.identity,titleImage:image,renderStart:renderStart,renderEnd:renderEnd))
+                        layers.append(RenderLayer(trackID:nil,clip:clip,transform:.identity,titleImage:image,renderStart:renderStart,renderEnd:renderEnd,blendMode:track.blendMode))
                     }
                     continue
                 }
@@ -348,7 +348,7 @@ extension RationalTime {
                             .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
                             .transformed(by: CGAffineTransform(translationX: (size.width - extent.width * scale) / 2,
                                                                y: (size.height - extent.height * scale) / 2))
-                        layers.append(RenderLayer(trackID: nil, clip: clip, transform: .identity, titleImage: fitted, renderStart: renderStart, renderEnd: renderEnd))
+                        layers.append(RenderLayer(trackID: nil, clip: clip, transform: .identity, titleImage: fitted, renderStart: renderStart, renderEnd: renderEnd, blendMode: track.blendMode))
                     }
                     continue
                 }
@@ -380,7 +380,7 @@ extension RationalTime {
                     try target.insertTimeRange(nativeSource,of:source,at:nativeTarget.start)
                     target.scaleTimeRange(CMTimeRange(start:nativeTarget.start,duration:nativeSource.duration),toDuration:nativeTarget.duration)
                     let transform = try await source.load(.preferredTransform)
-                    layers.append(RenderLayer(trackID: target.trackID, clip: clip, transform: transform, titleImage: nil, multicam: group, renderStart: renderStart, renderEnd: renderEnd))
+                    layers.append(RenderLayer(trackID: target.trackID, clip: clip, transform: transform, titleImage: nil, multicam: group, renderStart: renderStart, renderEnd: renderEnd, blendMode: track.blendMode))
                 }
                 if document.sequence.isAudioAudible(on:track), (clip.audioEnabled ?? true),
                    let source = try await asset.loadTracks(withMediaType: .audio).first,

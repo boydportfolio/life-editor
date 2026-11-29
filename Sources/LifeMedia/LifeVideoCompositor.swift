@@ -13,6 +13,7 @@ struct RenderLayer: @unchecked Sendable {
     var renderStart: RationalTime? = nil
     var renderEnd: RationalTime? = nil
     var isAdjustment=false
+    var blendMode:TrackBlendMode?=nil
     func isActive(at time: RationalTime) -> Bool { (renderStart ?? clip.start) <= time && time < (renderEnd ?? clip.end) }
 }
 
@@ -132,7 +133,7 @@ final class LifeVideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendab
                 guard let rendered = layerImage(layer, request: request, canvas: canvas, time: time) else { continue }
                 foreground = rendered
             }
-            image = foreground.composited(over: image).cropped(to: canvas)
+            image = TrackBlendRenderer.composite(foreground, over: image, mode: layer.blendMode).cropped(to: canvas)
         }
         context.render(image, to: output, bounds: canvas, colorSpace: CGColorSpace(name: CGColorSpace.itur_709))
         request.finish(withComposedVideoFrame: output)

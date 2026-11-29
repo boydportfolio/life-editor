@@ -1,7 +1,7 @@
 import Foundation
 
 /// The small header is decoded before interpreting any schema-specific project content.
-/// Migration changes only the version: v1–v14 data has lossless Codable representations; absent masks and chroma key leave the image unchanged.
+/// Migration changes only the version: v1–v15 data has lossless Codable representations; absent masks, chroma key and track blend modes leave the image unchanged.
 enum ProjectMigration {
     private struct Header:Decodable { let version:Int }
     static func headerVersion(in data:Data)throws->Int {try JSONDecoder().decode(Header.self,from:data).version}

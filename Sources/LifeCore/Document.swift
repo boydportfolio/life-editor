@@ -70,15 +70,17 @@ public struct Clip: Identifiable, Codable, Equatable, Sendable {
 public struct Track: Identifiable, Codable, Equatable, Sendable {
     public var id: UUID; public var name: String; public var kind: TrackKind; public var clips: [Clip]
     public var isMuted: Bool; public var isHidden: Bool; public var isLocked: Bool; public var isSoloed: Bool
-    public init(id: UUID = UUID(), name: String, kind: TrackKind, clips: [Clip] = [], isMuted: Bool = false, isHidden: Bool = false, isLocked: Bool = false, isSoloed: Bool = false) { self.id=id; self.name=name; self.kind=kind; self.clips=clips; self.isMuted=isMuted; self.isHidden=isHidden; self.isLocked=isLocked; self.isSoloed=isSoloed }
+    public var blendMode:TrackBlendMode?
+    public init(id: UUID = UUID(), name: String, kind: TrackKind, clips: [Clip] = [], isMuted: Bool = false, isHidden: Bool = false, isLocked: Bool = false, isSoloed: Bool = false, blendMode:TrackBlendMode? = nil) { self.id=id; self.name=name; self.kind=kind; self.clips=clips; self.isMuted=isMuted; self.isHidden=isHidden; self.isLocked=isLocked; self.isSoloed=isSoloed;self.blendMode=blendMode }
     public var supportsAudio: Bool { kind == .video || kind == .audio }
-    private enum CodingKeys: String, CodingKey { case id, name, kind, clips, isMuted, isHidden, isLocked, isSoloed }
+    private enum CodingKeys: String, CodingKey { case id, name, kind, clips, isMuted, isHidden, isLocked, isSoloed, blendMode }
     public init(from decoder: any Decoder) throws {
         let c=try decoder.container(keyedBy:CodingKeys.self)
         id=try c.decode(UUID.self,forKey:.id); name=try c.decode(String.self,forKey:.name)
         kind=try c.decode(TrackKind.self,forKey:.kind); clips=try c.decode([Clip].self,forKey:.clips)
         isMuted=try c.decode(Bool.self,forKey:.isMuted); isHidden=try c.decode(Bool.self,forKey:.isHidden); isLocked=try c.decode(Bool.self,forKey:.isLocked)
         isSoloed=try c.decodeIfPresent(Bool.self,forKey:.isSoloed) ?? false
+        blendMode=try c.decodeIfPresent(TrackBlendMode.self,forKey:.blendMode)
     }
 }
 public struct Marker: Identifiable, Codable, Equatable, Sendable {
@@ -128,7 +130,7 @@ public struct Sequence: Codable, Equatable, Sendable {
     public var duration: RationalTime { tracks.flatMap(\.clips).map(\.end).max() ?? .zero }
 }
 public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
-    public static let currentVersion = 15
+    public static let currentVersion = 16
     public var version: Int; public var id: UUID; public var name: String; public var sequence: Sequence; public var assets: [MediaAsset]
     /// Optional organization and source selections; does not change timeline rendering.
     public var library: MediaLibrary?
@@ -150,6 +152,9 @@ public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
               (8000...192000).contains(settings.audioSampleRate) else { throw DocumentError.invalidTiming }
         if let grid=sequence.musicalGrid {
             guard grid.isValid else { throw DocumentError.invalidTiming }
+        }
+        guard !sequence.tracks.contains(where:{($0.kind == .audio || $0.kind == .adjustment) && $0.blendMode != nil}) else {
+            throw DocumentError.invalidTiming
         }
         let adjustmentIDs=Set(sequence.tracks.filter{$0.kind == .adjustment}.flatMap(\.clips).map(\.id))
         let audioTrackIDs=Set(sequence.tracks.filter{$0.kind == .audio}.flatMap(\.clips).map(\.id))
