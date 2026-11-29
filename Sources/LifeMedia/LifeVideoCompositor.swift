@@ -87,6 +87,7 @@ final class LifeVideoCompositor: NSObject, AVVideoCompositing, @unchecked Sendab
         } else { return nil }
         if let title = clip.title { foreground = TitleRenderer.animated(foreground, title: title, localTime: time - clip.start, canvas: canvas) }
         let localTime = max(.zero, min(clip.duration, time - clip.start))
+        foreground = ChromaKeyRenderer.apply(clip.chromaKey, to: foreground)
         foreground = EffectRenderer.apply(clip.effects ?? [], to: foreground, time: time - clip.start + (clip.freezeFrame?.effectTimeOffset ?? .zero), sourceSeconds:CamcorderDateRenderer.sourceSeconds(for:layer.clip,at:time))
         foreground = ClipMaskRenderer.apply(clip.mask, to: foreground, canvas: canvas)
         foreground = EffectRenderer.transform(foreground, visual: clip.visualAnimation == nil ? clip.visual:clip.visualTransform(at:time-clip.start), canvas: canvas)

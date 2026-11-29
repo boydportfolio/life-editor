@@ -42,7 +42,7 @@ extension MediaPipeline {
         let source = AVURLAsset(url: asset.preparedURL ?? asset.url)
         guard !(try await source.loadTracks(withMediaType: .audio)).isEmpty else { throw AudioNormalizationError.noAudio }
         clip.start = .zero
-        clip.title = nil; clip.graphic = nil; clip.effects = nil; clip.visual = nil
+        clip.title = nil; clip.graphic = nil; clip.effects = nil; clip.visual = nil; clip.mask=nil; clip.chromaKey=nil
         clip.visualAnimation=nil;clip.propertyAnimations=nil
         let isolated = ProjectDocument(sequence: .init(settings: .init(width: 64, height: 64), tracks: [
             .init(name: clip.name, kind: .audio, clips: [clip])

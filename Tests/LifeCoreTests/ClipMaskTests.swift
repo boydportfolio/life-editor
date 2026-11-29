@@ -21,16 +21,17 @@ import Testing
     let mask=ClipMask(shape:.ellipse,x:0.1,y:0.2,width:0.8,height:0.6,feather:0.04,inverted:true)
     let clip=Clip(duration:.init(value:4,timescale:1),title:.init(text:"Masked"),mask:mask)
     let document=ProjectDocument(sequence:.init(tracks:[.init(name:"Title",kind:.title,clips:[clip])]))
-    #expect(ProjectDocument.currentVersion==14)
+    #expect(ProjectDocument.currentVersion>=14)
     #expect(try ProjectDocument.decode(document.encoded())==document)
     var legacy=document;legacy.sequence.tracks[0].clips[0].mask=nil
     var json=try #require(JSONSerialization.jsonObject(with:legacy.encoded()) as? [String:Any])
     json["version"]=13
     let migrated=try ProjectDocument.decode(JSONSerialization.data(withJSONObject:json))
-    #expect(migrated.version==14 && migrated.sequence.tracks[0].clips[0].mask==nil)
+    #expect(migrated.version==ProjectDocument.currentVersion && migrated.sequence.tracks[0].clips[0].mask==nil)
     #expect(migrated.sequence.tracks[0].clips[0].title==clip.title)
-    json["version"]=15
-    #expect(throws:DocumentError.unsupportedVersion(15)) {
+    let future=ProjectDocument.currentVersion+1
+    json["version"]=future
+    #expect(throws:DocumentError.unsupportedVersion(future)) {
         try ProjectDocument.decode(JSONSerialization.data(withJSONObject:json))
     }
 }

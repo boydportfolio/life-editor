@@ -105,6 +105,15 @@ import LifeCore
         #expect(abs(suggestion.measuredPeakDBFS-20*log10(0.05))<0.002)
         #expect(abs(suggestion.expectedPeakDBFS+6)<0.000001 && !suggestion.limitedByHeadroom)
         #expect(project.sequence.tracks[0].clips[0].propertyAnimations==clip.propertyAnimations)
+        // Audio isolation must also discard static picture compositing controls.
+        // The same native WAV supplies audio while metadata exercises video routing.
+        var camera=asset;camera.kind = .video
+        var picture=clip;picture.mask = .init(shape:.ellipse,feather:0.1);picture.chromaKey = .init()
+        let visualProject=ProjectDocument(sequence:.init(tracks:[.init(name:"Picture",kind:.video,clips:[picture])]),assets:[camera])
+        let visualSuggestion=try await MediaPipeline().suggestPeakNormalization(.init(document:visualProject),clipID:picture.id,targetDBFS:-6)
+        #expect(abs(visualSuggestion.measuredPeakDBFS-suggestion.measuredPeakDBFS)<0.000001)
+        #expect(visualProject.sequence.tracks[0].clips[0].mask==picture.mask && visualProject.sequence.tracks[0].clips[0].chromaKey==picture.chromaKey)
+
     }
     private func tone(_ url: URL, amplitude: Double) throws {
         let format = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!
