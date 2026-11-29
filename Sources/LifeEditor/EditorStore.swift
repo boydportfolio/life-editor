@@ -582,7 +582,7 @@ final class EditorStore: ObservableObject {
     func detachAudio(){
         guard let clip=selectedClip,let id=clip.assetID,document.assets.first(where:{$0.id==id})?.kind == .video,(clip.audioEnabled ?? true) else{return}
         guard !document.sequence.tracks.contains(where:{$0.isLocked && $0.clips.contains(where:{$0.id==clip.id})}) else{error="Unlock the track to edit.";return}
-        var next=document;var audio=clip;audio.id=UUID();audio.name+=" Audio";audio.effects=nil;audio.visual=nil;audio.mask=nil;audio.visualAnimation=nil;audio.propertyAnimations=nil;audio.groupID=nil;audio.linkID=nil;audio.audioEnabled=true
+        var next=document;var audio=clip;audio.id=UUID();audio.name+=" Audio";audio.effects=nil;audio.visual=nil;audio.mask=nil;audio.chromaKey=nil;audio.visualAnimation=nil;audio.propertyAnimations=nil;audio.groupID=nil;audio.linkID=nil;audio.audioEnabled=true
         for t in next.sequence.tracks.indices {if let c=next.sequence.tracks[t].clips.firstIndex(where:{$0.id==clip.id}){next.sequence.tracks[t].clips[c].audioEnabled=false;next.sequence.tracks[t].clips[c].linkID=nil}}
         next.sequence.tracks.append(Track(name:audio.name,kind:.audio,clips:[audio]));replace(next)
     }
