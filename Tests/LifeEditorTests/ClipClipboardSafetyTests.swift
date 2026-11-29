@@ -10,7 +10,7 @@ import LifeCore
     store.replace(original);store.selection=clip.id
     let board=NSPasteboard(name:.init(UUID().uuidString));defer{board.releaseGlobally()}
     #expect(store.copySelection(to:board))
-    let type=NSPasteboard.PasteboardType("org.lifeeditor.clips"),data=try #require(board.data(forType:type))
+    let type=EditorStore.clipClipboardType,data=try #require(board.data(forType:type))
     var json=try #require(JSONSerialization.jsonObject(with:data) as? [String:Any])
     let base=try #require(json["clips"] as? [[String:Any]])
     for value in [Int64.min,Int64.max] {

@@ -516,9 +516,10 @@ final class EditorStore: ObservableObject {
     }
     func selectAll(){if textAction("selectAll:"){return};selectedIDs=Set(document.sequence.tracks.flatMap(\.clips).map(\.id));selection=selectedIDs.first}
     private func textAction(_ name:String)->Bool {
-        guard NSApp.keyWindow?.firstResponder is NSTextView else{return false}
-        return NSApp.sendAction(NSSelectorFromString(name),to:nil,from:nil)
+        guard let app=NSApp,app.keyWindow?.firstResponder is NSTextView else{return false}
+        return app.sendAction(NSSelectorFromString(name),to:nil,from:nil)
     }
+    static let clipClipboardType=NSPasteboard.PasteboardType("org.lifeeditor.clips.v2")
     @discardableResult func copySelection(to board:NSPasteboard = .general)->Bool {
         if textAction("copy:"){return true}
         let clips=document.sequence.tracks.flatMap{track in track.clips.filter{selectedIDs.contains($0.id)}.map{ClipboardClip(clip:$0,kind:track.kind,trackName:track.name)}}
@@ -528,15 +529,19 @@ final class EditorStore: ObservableObject {
         }
         guard !clips.isEmpty else{return false}
         guard clips.count<=10_000,let data=try? JSONEncoder().encode(ClipClipboard(clips:clips,assets:document.assets.filter{used.contains($0.id)})),data.count<=8*1024*1024 else{error="Copy at most 10,000 clips / 8 MB.";return false}
-        board.clearContents();return board.setData(data,forType:.init("org.lifeeditor.clips"))
+        board.clearContents();return board.setData(data,forType:Self.clipClipboardType)
     }
     func cutSelection(){if textAction("cut:"){return};if copySelection(),!selectedIDs.isEmpty{apply(.removeMany(clipIDs:selectedIDs));selection=nil}}
     func pasteSelection(from board:NSPasteboard = .general){
         if textAction("paste:"){return}
-        guard let data=board.data(forType:.init("org.lifeeditor.clips")) else{return}
+        let modern=board.data(forType:Self.clipClipboardType)
+        guard let data=modern ?? board.data(forType:.init("org.lifeeditor.clips")) else{return}
         do {
             guard data.count<=8*1024*1024 else{throw DocumentError.invalidTiming}
             let payload=try JSONDecoder().decode(ClipClipboard.self,from:data)
+            if let version=payload.projectVersion {
+                guard (1...ProjectDocument.currentVersion).contains(version) else{throw DocumentError.unsupportedVersion(version)}
+            }else if modern != nil{throw DocumentError.invalidTiming}
             guard !payload.clips.isEmpty,payload.clips.count<=10_000,payload.assets.count<=10_000 else{throw DocumentError.invalidTiming}
             let input=ProjectDocument(sequence:.init(settings:document.sequence.settings,tracks:payload.clips.map{Track(name:$0.trackName,kind:$0.kind,clips:[$0.clip])}),assets:payload.assets)
             try input.validate()
@@ -1099,7 +1104,7 @@ final class EditorStore: ObservableObject {
 }
 
 private struct ClipboardClip:Codable{var clip:Clip;var kind:TrackKind;var trackName:String}
-private struct ClipClipboard:Codable{var clips:[ClipboardClip];var assets:[MediaAsset]}
+private struct ClipClipboard:Codable{var projectVersion:Int? = ProjectDocument.currentVersion;var clips:[ClipboardClip];var assets:[MediaAsset]}
 
 struct CameraSyncCandidate:Identifiable {
     var id:UUID{assetID}
