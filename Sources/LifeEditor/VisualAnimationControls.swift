@@ -14,6 +14,7 @@ struct VisualAnimationControls:View {
             button("forward.end","Next motion keyframe",disabled:store.adjacentVisualKey(1)==nil){store.selectAdjacentVisualKey(1)}
             button("trash","Delete motion keyframe",disabled:store.selectedVisualKey==nil){store.removeVisualKeyframe()}
             Spacer(minLength:0)
+            MotionPresetControls(store:store)
             Menu {
                 ForEach([Interpolation.linear,.eased,.hold],id:\.rawValue){curve in
                     Button{store.setVisualKeyInterpolation(curve)}label:{
