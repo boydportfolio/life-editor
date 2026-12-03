@@ -31,6 +31,7 @@ struct EditControls:View {
                 }.padding(.top,8).disabled(track.isLocked)
             }
             AudioLoopControls(store:store)
+            SourceStretchControls(store:store)
             RetimingControls(store:store)
         }
     }
