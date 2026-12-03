@@ -64,7 +64,16 @@ import LifeMedia
     for data in [Data("not json".utf8),Data(repeating:0,count:256001),Data(#"{"version":999,"presets":[]}"#.utf8)] {
         defaults.set(data,forKey:TitleStylePresetStore.key)
         #expect(throws:TitleStylePresetError.self){try TitleStylePresetStore.read(in:defaults)}
+        #expect(throws:TitleStylePresetError.self){try TitleStylePresetStore.write([valid],in:defaults)}
         #expect(defaults.data(forKey:TitleStylePresetStore.key)==data)
     }
+    defaults.set("unexpected type",forKey:TitleStylePresetStore.key)
+    #expect(throws:TitleStylePresetError.self){try TitleStylePresetStore.write([valid],in:defaults)}
+    #expect(defaults.string(forKey:TitleStylePresetStore.key)=="unexpected type")
+    defaults.removeObject(forKey:TitleStylePresetStore.key)
+    try TitleStylePresetStore.write([valid],in:defaults)
+    var updated=valid;updated.name="Updated"
+    try TitleStylePresetStore.write([updated],in:defaults)
+    #expect(try TitleStylePresetStore.read(in:defaults)==[updated])
     #expect(throws:TextPresetError.self){try valid.applying(to:Clip(duration:.init(value:1,timescale:1)))}
 }

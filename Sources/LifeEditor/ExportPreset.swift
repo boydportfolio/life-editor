@@ -61,6 +61,9 @@ enum ExportPresetStore {
         return envelope.presets
     }
     static func write(_ presets:[ExportPreset],in defaults:UserDefaults = .standard)throws {
+        // Recheck storage when saving because the inspector may have loaded an
+        // older snapshot before another app version updated this preference.
+        _ = try read(in:defaults)
         try validate(presets)
         let data=try JSONEncoder().encode(Envelope(version:1,presets:presets))
         guard data.count<=maximumBytes else{throw ExportPresetError.tooMany}

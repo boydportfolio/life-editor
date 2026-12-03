@@ -35,11 +35,24 @@ import LifeMedia
     #expect(throws:ExportPresetError.self){try ExportPresetStore.write((0...100).map{ExportPreset(name:"Preset \($0)",options:.init())},in:defaults)}
     let malformed=Data("not json".utf8);defaults.set(malformed,forKey:ExportPresetStore.key)
     #expect(throws:ExportPresetError.self){try ExportPresetStore.read(in:defaults)}
+    #expect(throws:ExportPresetError.self){try ExportPresetStore.write([valid],in:defaults)}
     #expect(defaults.data(forKey:ExportPresetStore.key)==malformed)
-    defaults.set(Data(repeating:0,count:256001),forKey:ExportPresetStore.key)
+    let oversized=Data(repeating:0,count:256001);defaults.set(oversized,forKey:ExportPresetStore.key)
     #expect(throws:ExportPresetError.self){try ExportPresetStore.read(in:defaults)}
-    defaults.set(Data(#"{"version":999,"presets":[]}"#.utf8),forKey:ExportPresetStore.key)
+    #expect(throws:ExportPresetError.self){try ExportPresetStore.write([valid],in:defaults)}
+    #expect(defaults.data(forKey:ExportPresetStore.key)==oversized)
+    let future=Data(#"{"version":999,"presets":[]}"#.utf8);defaults.set(future,forKey:ExportPresetStore.key)
     #expect(throws:ExportPresetError.self){try ExportPresetStore.read(in:defaults)}
+    #expect(throws:ExportPresetError.self){try ExportPresetStore.write([valid],in:defaults)}
+    #expect(defaults.data(forKey:ExportPresetStore.key)==future)
+    defaults.set("unexpected type",forKey:ExportPresetStore.key)
+    #expect(throws:ExportPresetError.self){try ExportPresetStore.write([valid],in:defaults)}
+    #expect(defaults.string(forKey:ExportPresetStore.key)=="unexpected type")
+    defaults.removeObject(forKey:ExportPresetStore.key)
+    try ExportPresetStore.write([valid],in:defaults)
+    var updated=valid;updated.name="Updated"
+    try ExportPresetStore.write([updated],in:defaults)
+    #expect(try ExportPresetStore.read(in:defaults)==[updated])
 }
 
 @Test func customExportRangeRejectsOutOfBoundsRatherThanClampingAndRetainsExactEnd()throws {
