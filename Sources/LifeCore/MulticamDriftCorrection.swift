@@ -95,6 +95,7 @@ public enum MulticamDriftCorrection {
                 clip.start=try anchor.checkedAdding(relative[clip.id]!)
                 clip.duration=durations[clip.id]!
                 clip.volume=try retime(clip.volume);clip.opacity=try retime(clip.opacity)
+                if let fade=clip.loopFade {clip.loopFade=try retime(fade)}
                 clip.speed=correction.speed
                 guard try clip.sourceStart.checkedAdding(clip.duration.checkedScaled(by:rate,over:1_000_000))<=source.duration else{throw DriftCorrectionError.invalidRange}
                 result.sequence.tracks[track].clips[index]=clip

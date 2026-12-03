@@ -44,9 +44,8 @@ private func loopFixture(points: [AutomationPoint] = []) -> (ProjectDocument, Cl
         #expect(copied.volume.value(at: time) == source.volume.value(at: time))
     }
     #expect(Set(copied.volume.points.map(\.id)).isDisjoint(with: source.volume.points.map(\.id)))
-    #expect(throws: AudioLoopError.automatedCrossfade) {
-        try AudioLoopEditing.repeating(clipID: source.id, count: 2, crossfade: .init(value: 1, timescale: 1), in: automated)
-    }
+    let crossfaded = try AudioLoopEditing.repeating(clipID: source.id, count: 2, crossfade: .init(value: 1, timescale: 1), in: automated)
+    #expect(crossfaded.sequence.tracks.flatMap(\.clips).allSatisfy{$0.volume==source.volume && $0.loopFade != nil})
 }
 
 @Test func audioLoopRejectsDestructivePlacementsAndInvalidRequests() throws {

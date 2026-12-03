@@ -46,14 +46,16 @@ public struct Clip: Identifiable, Codable, Equatable, Sendable {
     public var start: RationalTime; public var duration: RationalTime; public var sourceStart: RationalTime
     public var speed: Double; public var preservesPitch: Bool; public var audioEnabled:Bool?; public var linkID: UUID?; public var groupID: UUID?
     public var volume: AutomationEnvelope; public var opacity: AutomationEnvelope; public var title: TitleContent?
+    /// Separate unit-gain overlap processing; authored volume automation remains editable.
+    public var loopFade: AutomationEnvelope?
     public var freezeFrame:FreezeFrameContent?
     public var visualAnimation:VisualAnimation?
     public var propertyAnimations:[PropertyAnimation]?
     public var mask:ClipMask?
     public var chromaKey:ChromaKeySettings?
     public var effects: [EffectInstance]?; public var visual: VisualTransform?; public var graphic: GraphicContent?; public var audio: AudioSettings?
-    public init(id: UUID = UUID(), name: String = "Clip", assetID: UUID? = nil, start: RationalTime = .zero, duration: RationalTime, sourceStart: RationalTime = .zero, speed: Double = 1, preservesPitch: Bool = true, linkID: UUID? = nil, volume: AutomationEnvelope = .init(), opacity: AutomationEnvelope = .init(), title: TitleContent? = nil, effects: [EffectInstance]? = nil, visual: VisualTransform? = nil, groupID: UUID? = nil, audioEnabled:Bool? = nil, graphic: GraphicContent? = nil, audio: AudioSettings? = nil, freezeFrame:FreezeFrameContent? = nil, visualAnimation:VisualAnimation? = nil, propertyAnimations:[PropertyAnimation]? = nil, mask:ClipMask? = nil, chromaKey:ChromaKeySettings? = nil) {
-        self.id=id; self.name=name; self.assetID=assetID; self.start=start; self.duration=duration; self.sourceStart=sourceStart; self.speed=speed; self.preservesPitch=preservesPitch; self.linkID=linkID; self.volume=volume; self.opacity=opacity; self.title=title; self.effects=effects; self.visual=visual;self.audioEnabled=audioEnabled; self.groupID=groupID; self.graphic=graphic; self.audio=audio;self.freezeFrame=freezeFrame;self.visualAnimation=visualAnimation;self.propertyAnimations=propertyAnimations;self.mask=mask;self.chromaKey=chromaKey
+    public init(id: UUID = UUID(), name: String = "Clip", assetID: UUID? = nil, start: RationalTime = .zero, duration: RationalTime, sourceStart: RationalTime = .zero, speed: Double = 1, preservesPitch: Bool = true, linkID: UUID? = nil, volume: AutomationEnvelope = .init(), opacity: AutomationEnvelope = .init(), title: TitleContent? = nil, effects: [EffectInstance]? = nil, visual: VisualTransform? = nil, groupID: UUID? = nil, audioEnabled:Bool? = nil, graphic: GraphicContent? = nil, audio: AudioSettings? = nil, freezeFrame:FreezeFrameContent? = nil, visualAnimation:VisualAnimation? = nil, propertyAnimations:[PropertyAnimation]? = nil, mask:ClipMask? = nil, chromaKey:ChromaKeySettings? = nil, loopFade:AutomationEnvelope? = nil) {
+        self.id=id; self.name=name; self.assetID=assetID; self.start=start; self.duration=duration; self.sourceStart=sourceStart; self.speed=speed; self.preservesPitch=preservesPitch; self.linkID=linkID; self.volume=volume; self.opacity=opacity; self.title=title; self.effects=effects; self.visual=visual;self.audioEnabled=audioEnabled; self.groupID=groupID; self.graphic=graphic; self.audio=audio;self.freezeFrame=freezeFrame;self.visualAnimation=visualAnimation;self.propertyAnimations=propertyAnimations;self.mask=mask;self.chromaKey=chromaKey;self.loopFade=loopFade
     }
     public var end: RationalTime { start + duration }
     public func checkedSourceTime(at sequenceTime: RationalTime) throws -> RationalTime {
@@ -130,7 +132,7 @@ public struct Sequence: Codable, Equatable, Sendable {
     public var duration: RationalTime { tracks.flatMap(\.clips).map(\.end).max() ?? .zero }
 }
 public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
-    public static let currentVersion = 17
+    public static let currentVersion = 18
     public var version: Int; public var id: UUID; public var name: String; public var sequence: Sequence; public var assets: [MediaAsset]
     /// Optional organization and source selections; does not change timeline rendering.
     public var library: MediaLibrary?
@@ -224,7 +226,16 @@ public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
                 guard validTime(sourceEnd,signed:adjustmentIDs.contains(clip.id)) else { throw DocumentError.invalidTiming }
                 if let asset=assets.first(where: { $0.id == clip.assetID }), asset.kind != .image, sourceEnd > asset.duration { throw DocumentError.sourceBoundary }
             }
-            for (envelope,maximum) in [(clip.volume,AudioSettings.maximumLinearGain),(clip.opacity,1.0)] {
+            if let fade=clip.loopFade {
+                guard audioTrackIDs.contains(clip.id), clip.freezeFrame == nil,
+                      let asset=assets.first(where:{$0.id==clip.assetID}),asset.kind != .image,
+                      fade.baseValue.isFinite,(0...1).contains(fade.baseValue),
+                      !fade.points.isEmpty,fade.points.count<=1000,
+                      Set(fade.points.map(\.id)).count==fade.points.count,
+                      zip(fade.points,fade.points.dropFirst()).allSatisfy({$0.time<$1.time}) else{throw DocumentError.invalidTiming}
+            }
+            let envelopes:[(AutomationEnvelope,Double)] = [(clip.volume,AudioSettings.maximumLinearGain),(clip.opacity,1.0)] + (clip.loopFade.map{[($0,1.0)]} ?? [])
+            for (envelope,maximum) in envelopes {
                 guard envelope.points.allSatisfy({ point in
                     let effective=envelope.baseValue*point.value
                     return effective.isFinite && effective <= maximum
@@ -274,8 +285,9 @@ public enum TimelineEvaluator {
                 guard let local=try? time.checkedSubtracting(clip.start),
                       let source=try? clip.checkedSourceTime(at:time),
                       let volume=try? clip.volume.checkedValue(at:local),
+                      let fade=try? (clip.loopFade ?? .init()).checkedValue(at:local),
                       let opacity=try? clip.opacity.checkedValue(at:local) else { return nil }
-                return EvaluatedClip(clip:clip,trackID:track.id,sourceTime:source,volume:snapshot.document.sequence.isAudioAudible(on:track) && (clip.audioEnabled ?? true) ? volume : 0,opacity:track.isHidden ? 0 : opacity)
+                return EvaluatedClip(clip:clip,trackID:track.id,sourceTime:source,volume:snapshot.document.sequence.isAudioAudible(on:track) && (clip.audioEnabled ?? true) ? volume*fade : 0,opacity:track.isHidden ? 0 : opacity)
             }
         }
     }

@@ -13,20 +13,25 @@ enum AudioProcessing {
         max(1, envelope.baseValue * (envelope.points.map(\.value).max() ?? 1))
     }
     static func needsProcessing(_ clip: Clip) -> Bool {
-        (clip.audio ?? AudioSettings()) != AudioSettings() || headroom(clip.volume) > 1
+        clip.loopFade != nil || (clip.audio ?? AudioSettings()) != AudioSettings() || headroom(clip.volume) > 1
     }
     static func prepare(asset: AVAsset, clip: Clip) async throws -> PreparedAudio {
         let settings = clip.audio ?? AudioSettings()
         let room = headroom(clip.volume)
         var envelope = clip.volume
         envelope.baseValue /= room
-        if settings.limiterEnabled { envelope = .init() }
+        // A companion fade multiplies the authored curve per sample. Returning
+        // unity avoids applying the curve twice and avoids AVAudioMix's block-
+        // aligned hold steps/approximated eased ramps on these prepared clips.
+        let bakeVolume = settings.limiterEnabled || clip.loopFade != nil
+        if bakeVolume { envelope = .init() }
         let directory = CacheStorage.directories[3]
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let original = (asset as? AVURLAsset)?.url
         let metadata = try original?.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
         let encoder = JSONEncoder(); encoder.outputFormatting = [.sortedKeys]
         var identity = Data("audio-v1|\(original?.path ?? "")|\(metadata?.fileSize ?? 0)|\(metadata?.contentModificationDate?.timeIntervalSince1970 ?? 0)".utf8)
+        if clip.loopFade != nil {identity.append(Data("|loop-fade-volume-v2|".utf8))}
         identity.append(try encoder.encode(clip))
         let hash = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
         let cached = directory.appendingPathComponent(hash + ".wav")
@@ -65,12 +70,19 @@ enum AudioProcessing {
         var dsp = ClipDSP(settings: settings, headroom: room)
         var limiter = LookaheadLimiter(ceiling: pow(10, settings.limiterCeilingDB / 20))
         var sampler = EnvelopeSampler(clip.volume)
+        var loopSampler = EnvelopeSampler(clip.loopFade ?? .init())
         func process(_ left: Double, _ right: Double) throws {
             guard left.isFinite, right.isFinite else { throw MediaError.unsupported("Non-finite audio samples") }
             var sample = dsp.process(left, right)
-            if settings.limiterEnabled {
+            if clip.loopFade != nil {
+                let fade=loopSampler.value(at:Double(index)/48000)
+                sample.left *= fade; sample.right *= fade
+            }
+            if bakeVolume {
                 let volume = sampler.value(at: Double(index) / 48000) / room
                 sample.left *= volume; sample.right *= volume
+            }
+            if settings.limiterEnabled {
                 if let limited = limiter.push(sample) { try write(limited) }
             } else { try write(sample) }
             index += 1

@@ -58,6 +58,7 @@ public enum SpliceEditing {
         if document.assets.first(where:{$0.id==prior.assetID})?.kind == .image {result.sourceStart = .zero}
         if var frozen=result.freezeFrame{frozen.effectTimeOffset=try frozen.effectTimeOffset.checkedAdding(offset);result.freezeFrame=frozen}
         result.volume.evaluationOffset=try prior.volume.evaluationOffset.checkedAdding(offset)
+        if var fade=prior.loopFade {fade.evaluationOffset=try fade.evaluationOffset.checkedAdding(offset);result.loopFade=fade}
         result.opacity.evaluationOffset=try prior.opacity.evaluationOffset.checkedAdding(offset)
         if let animation=prior.title?.animation {result.title?.animation=try animation.windowed(by:offset)}
         if let timing=prior.title?.wordTiming {result.title?.wordTiming=try timing.windowed(by:offset)}
@@ -209,6 +210,7 @@ public enum SpliceEditing {
                     if document.assets.first(where:{$0.id==prior.assetID})?.kind == .image || prior.assetID == nil {clip.sourceStart=max(.zero,clip.sourceStart)}
                     guard clip.sourceStart >= .zero else {throw DocumentError.sourceBoundary}
                     clip.volume.evaluationOffset=try prior.volume.evaluationOffset.checkedAdding(offset)
+                    if var fade=prior.loopFade {fade.evaluationOffset=try fade.evaluationOffset.checkedAdding(offset);clip.loopFade=fade}
                     clip.opacity.evaluationOffset=try prior.opacity.evaluationOffset.checkedAdding(offset)
                     if let animation=prior.title?.animation {clip.title?.animation=try animation.windowed(by:offset)}
                     if let timing=prior.title?.wordTiming {clip.title?.wordTiming=try timing.windowed(by:offset)}

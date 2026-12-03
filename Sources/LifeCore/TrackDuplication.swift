@@ -49,6 +49,7 @@ public enum TrackDuplication {
             clip.linkID = original.linkID.flatMap { linkIDs[$0] }
             clip.groupID = original.groupID.flatMap { groupIDs[$0] }
             clip.volume.points = freshPoints(original.volume.points)
+            if var fade=original.loopFade {fade.points=freshPoints(fade.points);clip.loopFade=fade}
             clip.opacity.points = freshPoints(original.opacity.points)
             if var animation = original.visualAnimation {
                 for key in animation.keyframes.indices { animation.keyframes[key].id = UUID() }

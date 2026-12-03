@@ -5,13 +5,14 @@ public enum LoopCrossfade: String, CaseIterable, Codable, Sendable {
 }
 
 public enum AudioLoopError: Error, LocalizedError, Equatable {
-    case audioOnly, linked, multicam, automatedCrossfade, invalidCount, invalidCrossfade
+    case audioOnly, linked, multicam, automatedCrossfade, invalidCount, invalidCrossfade, existingLoopFade
     public var errorDescription: String? {
         switch self {
         case .audioOnly: return "Select an audio clip. Detach video audio before looping."
         case .linked: return "Ungroup and unlink this clip before creating a loop."
         case .multicam: return "Loop audio outside the multicam group."
         case .automatedCrossfade: return "Choose zero crossfade to preserve existing volume points, or remove those points first."
+        case .existingLoopFade: return "Remove this clip's loop fade before creating another loop. Volume points will be kept."
         case .invalidCount: return "Choose between 2 and 128 total passes."
         case .invalidCrossfade: return "Keep the crossfade between zero and half the clip duration."
         }
@@ -34,9 +35,9 @@ public enum AudioLoopEditing {
               original.title == nil, original.graphic == nil else { throw AudioLoopError.audioOnly }
         guard original.linkID == nil, original.groupID == nil else { throw AudioLoopError.linked }
         guard !TrackDuplication.isMulticamMember(track, in: document) else { throw AudioLoopError.multicam }
+        guard original.loopFade == nil else { throw AudioLoopError.existingLoopFade }
         guard crossfade >= .zero, crossfade <= (try original.duration.checkedScaled(by: 1, over: 2)) else { throw AudioLoopError.invalidCrossfade }
-        // Do not approximate or flatten an existing user-authored automation curve.
-        if crossfade > .zero, !original.volume.points.isEmpty { throw AudioLoopError.automatedCrossfade }
+        let separateFade = !original.volume.points.isEmpty
         let stride = try original.duration.checkedSubtracting(crossfade)
         let end = try original.end.checkedAdding(stride.checkedScaled(by: Int64(count - 1)))
         guard end.seconds <= 86400 else { throw DocumentError.invalidTiming }
@@ -53,8 +54,10 @@ public enum AudioLoopEditing {
             clip.groupID = group
             if pass > 0 { clip.name = original.name + " · " + String(pass + 1) }
             if crossfade > .zero {
-                clip.volume = try envelope(base: original.volume.baseValue, duration: original.duration,
-                                           fade: crossfade, fadeIn: pass > 0, fadeOut: pass < count - 1, curve: curve)
+                let fade = try envelope(base: separateFade ? 1:original.volume.baseValue, duration: original.duration,
+                                        fade: crossfade, fadeIn: pass > 0, fadeOut: pass < count - 1, curve: curve)
+                if separateFade {clip.volume=original.volume;clip.loopFade=fade}
+                else {clip.volume=fade}
             }
             if pass == 0 { result.sequence.tracks[t].clips[c] = clip }
             else if pass % 2 == 0 || crossfade == .zero { result.sequence.tracks[t].clips.append(clip) }

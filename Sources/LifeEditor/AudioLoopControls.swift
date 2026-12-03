@@ -1,6 +1,13 @@
 import SwiftUI
 import LifeCore
 
+extension EditorStore {
+    func removeSelectedLoopFade() {
+        guard selectedClip?.loopFade != nil,placementProposal==nil,!(playing && switchArmed) else{return}
+        editSelected{$0.loopFade=nil}
+    }
+}
+
 struct AudioLoopControls: View {
     @ObservedObject var store: EditorStore
     @State private var expanded = false
@@ -10,8 +17,18 @@ struct AudioLoopControls: View {
     var body: some View {
         if let clip = store.selectedClip,
            let track = store.document.sequence.tracks.first(where: { $0.clips.contains { $0.id == clip.id } }), track.kind == .audio {
-            DisclosureGroup("Loop", isExpanded: $expanded) {
+            DisclosureGroup(clip.loopFade == nil ? "Loop":"Loop · Fade", isExpanded: $expanded) {
                 VStack(spacing: 10) {
+                    if clip.loopFade != nil {
+                        HStack {
+                            Label("Loop fade",systemImage:"waveform.path").font(.caption)
+                            Spacer()
+                            Button("Remove",action:store.removeSelectedLoopFade)
+                                .help("Remove the separate loop fade; keep authored volume points")
+                                .accessibilityLabel("Remove loop fade")
+                                .disabled(track.isLocked || store.placementProposal != nil)
+                        }
+                    }
                     Stepper("Passes · \(passes)", value: $passes, in: 2...128)
                     HStack {
                         Text("Crossfade")
@@ -21,9 +38,6 @@ struct AudioLoopControls: View {
                     }
                     Picker("Curve", selection: $curve) { ForEach(LoopCrossfade.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
                         .disabled(fade == 0)
-                    if fade > 0, !clip.volume.points.isEmpty {
-                        Text("Set crossfade to 0 to keep volume points.").font(.caption).foregroundStyle(.secondary)
-                    }
                     Button("Create Loop") {
                         do {
                             let candidate = try AudioLoopEditing.repeating(clipID: clip.id, count: passes,
@@ -31,7 +45,8 @@ struct AudioLoopControls: View {
                             store.replace(candidate)
                         } catch { store.error = error.localizedDescription }
                     }.disabled(!fade.isFinite || fade < 0 || fade > clip.duration.seconds / 2 ||
-                               (fade > 0 && !clip.volume.points.isEmpty) || store.placementProposal != nil || track.isLocked)
+                               clip.loopFade != nil || store.placementProposal != nil || track.isLocked)
+                        .help(clip.loopFade == nil ? "Repeat with crossfades while preserving volume automation":"Remove this loop fade before creating another loop")
                 }.padding(.top, 8)
             }
         }

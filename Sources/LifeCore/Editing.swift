@@ -97,6 +97,7 @@ public enum EditCommand: Sendable {
                     guard clip.sourceStart >= .zero || next.sequence.tracks[t].kind == .adjustment else { throw DocumentError.sourceBoundary }
                     if let asset=next.assets.first(where: { $0.id == clip.assetID }), asset.kind != .image, try clip.checkedSourceTime(at: clip.end) > asset.duration { throw DocumentError.sourceBoundary }
                     clip.volume=try prior.volume.window(from: startDelta, duration: clip.duration)
+                    clip.loopFade=try prior.loopFade?.window(from:startDelta,duration:clip.duration)
                     clip.opacity=try prior.opacity.window(from: startDelta, duration: clip.duration)
                     if let animation=prior.title?.animation { clip.title?.animation=try animation.windowed(by:startDelta) }
                     if let timing=prior.title?.wordTiming { clip.title?.wordTiming=try timing.windowed(by:startDelta) }
@@ -124,6 +125,8 @@ public enum EditCommand: Sendable {
                     if var frozen=right.freezeFrame{frozen.effectTimeOffset=try frozen.effectTimeOffset.checkedAdding(time.checkedSubtracting(prior.start));right.freezeFrame=frozen}
                     left.volume=try prior.volume.window(from:.zero,duration:left.duration); left.opacity=try prior.opacity.window(from:.zero,duration:left.duration)
                     right.volume=try prior.volume.window(from:left.duration,duration:right.duration); right.opacity=try prior.opacity.window(from:left.duration,duration:right.duration)
+                    left.loopFade=try prior.loopFade?.window(from:.zero,duration:left.duration)
+                    right.loopFade=try prior.loopFade?.window(from:left.duration,duration:right.duration)
                     if let animation=prior.title?.animation { right.title?.animation=try animation.windowed(by:left.duration) }
                     if let timing=prior.title?.wordTiming { right.title?.wordTiming=try timing.windowed(by:left.duration) }
                     if let animation=prior.visualAnimation { right.visualAnimation=try animation.windowed(by:left.duration) }
@@ -152,6 +155,7 @@ public enum EditCommand: Sendable {
                 let oldRate=Int64((clip.speed*1_000_000).rounded())
                 clip.duration=try clip.duration.checkedScaled(by:oldRate,over:newRate)
                 clip.volume=try clip.volume.retimed(by:oldRate,over:newRate)
+                clip.loopFade=try clip.loopFade?.retimed(by:oldRate,over:newRate)
                 clip.opacity=try clip.opacity.retimed(by:oldRate,over:newRate)
                 if let animation=clip.title?.animation { clip.title?.animation=try animation.retimed(by:newRate,over:oldRate) }
                 if let timing=clip.title?.wordTiming { clip.title?.wordTiming=try timing.retimed(by:newRate,over:oldRate) }
@@ -260,6 +264,7 @@ public enum EditCommand: Sendable {
                 guard newRight.sourceStart >= .zero else { throw DocumentError.sourceBoundary }
                 let delta=try boundary.checkedSubtracting(right.start)
                 newRight.volume=try right.volume.window(from:delta,duration:newRight.duration)
+                newRight.loopFade=try right.loopFade?.window(from:delta,duration:newRight.duration)
                 newRight.opacity=try right.opacity.window(from:delta,duration:newRight.duration)
                 if let animation=right.title?.animation { newRight.title?.animation=try animation.windowed(by:delta) }
                 if let timing=right.title?.wordTiming { newRight.title?.wordTiming=try timing.windowed(by:delta) }
