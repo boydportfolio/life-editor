@@ -52,12 +52,12 @@ Apple references: [custom compositor](https://developer.apple.com/documentation/
 [rational time](https://developer.apple.com/documentation/coremedia/cmtime-api),
 [audio algorithms](https://developer.apple.com/documentation/avfoundation/time-pitch-algorithm-settings).
 
-Project JSON currently uses schema 17. Production reads inspect the version header
-before decoding project content. Schemas 1 through 16 migrate without changing IDs, media
-references, rational timing, automation, or editing decisions; saving writes schema 17.
+Project JSON currently uses schema 18. Production reads inspect the version header
+before decoding project content. Schemas 1 through 17 migrate without changing IDs, media
+references, rational timing, automation, or editing decisions; saving writes schema 18.
 Schema 3 marks timed adjustment-layer rendering; schema 4 adds Whites, Black Point
 and Brilliance rendering; schema 5 persists explicit camcorder dates; schema 6 adds
-shared title background styling; schema 7 adds text alignment and spacing; schema 8 persists audio track solo; schema 9 protects advanced color rendering; schema 10 protects position/zoom motion and explicit canvas intent. Schema 11 adds caption/property-motion data; schema 12 protects required derived media; schema 13 adds master attenuation; schemas 14–16 protect masks, chroma key and blend modes; schema 17 protects custom chroma-key colors. Older builds
+shared title background styling; schema 7 adds text alignment and spacing; schema 8 persists audio track solo; schema 9 protects advanced color rendering; schema 10 protects position/zoom motion and explicit canvas intent. Schema 11 adds caption/property-motion data; schema 12 protects required derived media; schema 13 adds master attenuation; schemas 14–16 protect masks, chroma key and blend modes; schema 17 protects custom chroma-key colors; schema 18 protects separate loop-fade processing over authored volume automation. Older builds
 refuse these projects instead of silently
 omitting their processing.
 Newer schemas are refused, including when replacing an existing package. Recovery

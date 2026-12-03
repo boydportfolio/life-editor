@@ -34,7 +34,9 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
   application, preserving individual clip content and the target animation clock.
 - Explicit duration-driven Stretch with represented rate/duration review for ordinary
   audio/video clips; source windows and the existing constant-rate automation mapping persist.
-- Schema-17 projects with legacy migration/future-version protection, autosave and
+- Audio crossfades over authored volume automation, with a separate visible loop
+  fade, editable volume points and preservation through ordinary trim/split/retime.
+- Schema-18 projects with legacy migration/future-version protection, autosave and
   recovery, references/relink/portable collection and protected derived sources.
 - Searchable functional settings, custom project/export resolutions and rational
   rates, named export presets/bitrates/ranges/captions and composited PNG frames.

@@ -6,7 +6,8 @@ not replace unfinished requirements or mark broad phase gates complete.
 
 Latest bounded work: [December 3 finishing checkpoint](FINISHING-CHECKPOINT.md).
 Project font repair, explicit constant-rate Stretch, custom key colors and named
-transform-motion presets are implemented; the remaining workstreams and broad
+transform-motion presets and automation-safe loop crossfades are implemented;
+the remaining workstreams and broad
 acceptance criteria below apply.
 
 ## Delivery order

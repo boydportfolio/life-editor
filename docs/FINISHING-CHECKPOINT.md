@@ -52,6 +52,31 @@ and keys, and preserves malformed or newer-version data instead of overwriting i
 This covers transform motion; reusable numeric property/effect curves and a visual
 preset preview browser remain separate work.
 
+## Automated audio loops
+
+Nonzero crossfades now work over existing volume points. Each pass keeps the
+authored envelope and its evaluation offset; a separate unit-gain loop fade and
+the authored volume are evaluated together per sample in shared audio preparation,
+before any clip limiter. A unity mix envelope prevents applying either gain twice. The
+linear/equal-power choices retain their existing defined fade curves. Legacy
+loops without volume points keep their existing representation.
+
+The companion fade follows trim, split, roll, splice and constant-rate retiming
+clocks. The inspector identifies it and can remove it in one undoable edit while
+preserving the authored volume envelope. Remove it before creating another loop.
+This adds automation-safe loop creation; it does not add an independent graphical
+companion-fade editor or complete all group/source/multicam retiming workflows.
+
+Schema 18 protects the separate fade from older apps and clipboard readers.
+Peak normalization includes audible loop processing; source-only isolation uses
+neutral original-source audio.
+
+## Preset-store preservation
+
+Text-style and export-preset writes now recheck existing preferences, preserving
+malformed, oversized, non-data or future-version stores even if an inspector loaded
+before the data changed. Valid existing stores still accept ordinary updates.
+
 ## Validation scope
 
 Targeted font repair checks cover exact field preservation, locks, undo/redo,
@@ -60,6 +85,9 @@ checks cover validation, migration, undo, locks, stale sampling, clipboard,
 linear-space pixel expectations and saved/reopened decoded export agreement.
 Stretch checks cover source windows, automation, collisions, locks, relationship
 rejection, precision reporting, other-track preservation and package/undo paths.
+The final combined native/helper suite passes 494 tests across 15 suites; the
+optimized app and strict ad-hoc signature/helper checks pass. Loop fixtures compare
+decoded samples against the authored curve, not just preview against export.
 
 Final combined commands and results are recorded in [VERIFICATION.md](VERIFICATION.md).
 Automated renders are validation artifacts. No new public screenshot or manual

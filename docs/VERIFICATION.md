@@ -589,3 +589,27 @@ review found no actionable correctness issue.
 Text-style and export-preset stores now recheck existing preferences before every
 write. Two targeted validation tests cover future-version, malformed, oversized
 and non-data stores without replacing originals, plus successful valid updates.
+
+The automation-safe loop sample fixture exposed an early AVAudioMix hold step:
+at output frame 101914, authored clock 0.7482083 seconds still requires level 0.3,
+but the native route already used the following 0.7 level at the 0.75-second key.
+Preview and export agreed with each other but differed from the curve reference
+by 0.062149. Companion-faded clips now evaluate both authored volume and loop fade
+per sample, then return a unity route envelope. Clip limiting follows the combined
+gain. The companion preparation cache receives a version tag; legacy no-loop
+routing/cache behavior and master attenuation remain unchanged. The reference
+tolerance remains 0.002; it was not widened to hide the discrepancy.
+
+Final schema-18 combined native/helper validation passes **494 tests across 15
+suites in 64.119 seconds** using the command above, after the loop processing fix
+and preset-store protections. The same two optional diagnostics remain skipped.
+The loop-targeted native run passes all **11 tests in 1.160 seconds**, covering
+both crossfade curves, authored linear/eased/hold volume, package/clipboard
+round-trip, edit clocks, sample reference, preview/export, meter peaks, limiter
+ordering and undoable removal. Independent review of the final gain/limiter/cache
+path found no actionable issue.
+
+Final optimized `scripts/build-app.sh` passes in **57.85 seconds**; strict ad-hoc
+signature verification and bundled pinned-helper configuration/license/inventory
+checks pass. All six finishing/reliability slices are committed to GitHub. No tag,
+release, notarization or new manual UI acceptance is claimed.

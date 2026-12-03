@@ -160,6 +160,10 @@ retiming does not complete video retiming or all source-clock relationships.
 - [x] Local named transform-motion presets with visible-key capture, rational
   playhead application, fit/stale/lock checks, bounded protected storage, undo,
   saved-project and decoded preview/export verification.
+- [x] Crossfaded audio-loop creation over existing volume automation, preserving
+  the authored curve with separate visible sample-wise fades and edit clocks.
+- [x] Text-style and export-preset write protection for malformed, oversized,
+  non-data and newer-version stores, including changes after an inspector loads.
 
 The [finishing checkpoint](FINISHING-CHECKPOINT.md) records exact scope and limits.
 Broad phase and owner-workflow acceptance boxes remain open.
