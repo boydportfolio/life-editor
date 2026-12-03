@@ -54,6 +54,7 @@ struct TitleFontControls:View {
                 Label("Missing font",systemImage:"exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                     .help(currentName).accessibilityLabel("Missing font: "+currentName)
             }
+            MissingFontControls(store:store,catalog:catalog)
         }
     }
     func selectFamily(_ family:String){
