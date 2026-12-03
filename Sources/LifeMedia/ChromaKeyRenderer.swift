@@ -2,7 +2,7 @@ import Foundation
 import CoreImage
 import LifeCore
 
-/// A basic green/blue screen key in the compositor's linear working space.
+/// A basic color-distance key in the compositor's linear working space.
 /// This color-distance matte is not subject segmentation or edge reconstruction.
 enum ChromaKeyRenderer {
     private static let kernel = ImmutableChromaKeyKernel(CIColorKernel(source: """
@@ -34,9 +34,39 @@ enum ChromaKeyRenderer {
         }
         """))
 
+    private static let customKernel = ImmutableChromaKeyKernel(CIColorKernel(source: """
+        kernel vec4 lifeCustomChromaKey(__sample source, vec3 key, float tolerance,
+                                       float softness, float spill) {
+            if (source.a <= 0.000001) { return source; }
+            vec3 rgb = source.rgb / source.a;
+            vec3 positive = max(rgb, vec3(0.0));
+            float total = positive.r + positive.g + positive.b;
+            if (total <= 0.000001) { return source; }
+            vec3 chroma = positive / total;
+            vec3 direction = normalize(key - vec3(1.0 / 3.0));
+            // Neutral and opposing hues are protected, even at wide tolerance.
+            float projection = dot(chroma - vec3(1.0 / 3.0), direction);
+            if (projection <= 0.000001) { return source; }
+            float difference = length(chroma - key);
+            float matte = smoothstep(tolerance, tolerance + max(softness, 0.000001), difference);
+            // Remove the key-facing chromatic component toward a neutral gray.
+            // The direction sums to zero, preserving RGB sum before clipping.
+            rgb = max(vec3(0.0), rgb - direction * projection * total * spill * (1.0 - matte));
+            float alpha = source.a * matte;
+            return vec4(rgb * alpha, alpha);
+        }
+        """))
+
     static func apply(_ settings: ChromaKeySettings?, to image: CIImage) -> CIImage {
         guard let settings, settings.isEnabled, settings.isValid,
               !image.extent.isInfinite, !image.extent.isNull, !image.extent.isEmpty else { return image }
+        if settings.color == .custom, let sample = settings.customColor {
+            let rgb = [sample.red, sample.green, sample.blue].map(WhiteBalance.linear)
+            let total = rgb.reduce(0, +)
+            let key = CIVector(x: rgb[0] / total, y: rgb[1] / total, z: rgb[2] / total)
+            return customKernel.value?.apply(extent: image.extent, arguments: [image,
+                key, settings.tolerance, settings.softness, settings.spill]) ?? image
+        }
         return kernel.value?.apply(extent: image.extent, arguments: [image,
             settings.color == .blue ? 1.0 : 0.0, settings.tolerance, settings.softness, settings.spill]) ?? image
     }

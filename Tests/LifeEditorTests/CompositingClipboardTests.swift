@@ -5,7 +5,7 @@ import LifeCore
 @testable import LifeEditor
 
 @MainActor @Test func compositingClipboardPreservesMasksKeysAndRejectsFutureOrMissingSchema()throws {
-    let source=EditorStore(),clip=Clip(duration:.init(value:2,timescale:1),title:.init(text:"Composited"),mask:.init(shape:.ellipse,feather:0.1,inverted:true),chromaKey:.init(color:.blue,spill:0.7))
+    let source=EditorStore(),clip=Clip(duration:.init(value:2,timescale:1),title:.init(text:"Composited"),mask:.init(shape:.ellipse,feather:0.1,inverted:true),chromaKey:.init(color:.custom,spill:0.7,customColor:.init(red:0.7,green:0.1,blue:0.8)))
     source.replace(ProjectDocument(sequence:.init(tracks:[.init(name:"Title",kind:.title,clips:[clip],blendMode:.screen)])));source.selection=clip.id
     let board=NSPasteboard(name:.init(UUID().uuidString));defer{board.releaseGlobally()}
     #expect(source.copySelection(to:board))

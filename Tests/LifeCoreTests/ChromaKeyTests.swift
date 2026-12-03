@@ -70,3 +70,25 @@ import Testing
     copied.sequence.tracks[1].clips[0].chromaKey?.color = .green
     #expect(copied.sequence.tracks[0].clips[0].chromaKey==settings)
 }
+
+@Test func customChromaKeyValidatesSamplesAndMigratesExistingColors() throws {
+    let sample=RGBAColor(red:0.7,green:0.1,blue:0.8)
+    let custom=ChromaKeySettings(color:.custom,customColor:sample)
+    #expect(custom.isValid)
+    #expect(!ChromaKeySettings(color:.custom).isValid)
+    for invalid in [RGBAColor.black,.white,.clear,.init(red:0.5,green:0.5,blue:0.5),
+                    .init(red:0.01,green:0,blue:0),.init(red:1,green:0,blue:0,alpha:0.9),
+                    .init(red:.nan,green:0,blue:1),.init(red:1.1,green:0,blue:1)] {
+        #expect(!ChromaKeySettings.acceptsCustomColor(invalid))
+        #expect(!ChromaKeySettings(color:.custom,customColor:invalid).isValid)
+    }
+    let clip=Clip(duration:.init(value:2,timescale:1),title:.init(text:"Custom"),chromaKey:custom)
+    let document=ProjectDocument(sequence:.init(tracks:[.init(name:"Title",kind:.title,clips:[clip])]))
+    #expect(ProjectDocument.currentVersion>=17)
+    #expect(try ProjectDocument.decode(document.encoded())==document)
+    // Version 16 keys have no custom sample field and retain their exact controls.
+    var old=document;old.sequence.tracks[0].clips[0].chromaKey = .init(color:.blue,spill:0.3)
+    var json=try #require(JSONSerialization.jsonObject(with:old.encoded()) as? [String:Any]);json["version"]=16
+    let migrated=try ProjectDocument.decode(JSONSerialization.data(withJSONObject:json))
+    #expect(migrated.sequence.tracks[0].clips[0].chromaKey == .init(color:.blue,spill:0.3))
+}

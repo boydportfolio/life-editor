@@ -24,7 +24,7 @@ private func keyPixel(_ image: CIImage, x: Int = 0, y: Int = 0) -> [Float] {
 }
 
 @Test func chromaKeyRemovesOnlySelectedDominantColorAndProtectsNeutralsBlackAndAlpha() {
-    for color in ChromaKeySettings.KeyColor.allCases {
+    for color in [ChromaKeySettings.KeyColor.green, .blue] {
         let settings = ChromaKeySettings(color: color)
         let screen: [Float] = color == .green ? [0, 1, 0] : [0, 0, 1]
         let opposite: [Float] = color == .green ? [0, 0, 1] : [0, 1, 0]
@@ -73,14 +73,20 @@ private func keyPixel(_ image: CIImage, x: Int = 0, y: Int = 0) -> [Float] {
     let pipeline = MediaPipeline(), time = CMTime(value: 1, timescale: 2)
     for color in ChromaKeySettings.KeyColor.allCases {
         let source = folder.appendingPathComponent("Screen-\(color.rawValue).png")
-        let screenColor = color == .green ? CIColor(red: 0, green: 1, blue: 0) : CIColor(red: 0, green: 0, blue: 1)
+        let custom = RGBAColor(red: 0.7, green: 0.1, blue: 0.8)
+        let screenColor: CIColor
+        switch color {
+        case .green: screenColor = CIColor(red: 0, green: 1, blue: 0)
+        case .blue: screenColor = CIColor(red: 0, green: 0, blue: 1)
+        case .custom: screenColor = CIColor(red: custom.red, green: custom.green, blue: custom.blue)
+        }
         let screen = CIImage(color: screenColor).cropped(to: CGRect(x: 0, y: 0, width: 96, height: 64))
         let subject = CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 48, y: 0, width: 48, height: 64))
         try CIContext().writePNGRepresentation(of: subject.composited(over: screen), to: source, format: .RGBA8,
                                                 colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
         let asset = MediaAsset(url: source, kind: .image, duration: duration)
         var foreground = Clip(assetID: asset.id, duration: duration)
-        foreground.chromaKey = ChromaKeySettings(color: color)
+        foreground.chromaKey = ChromaKeySettings(color: color, customColor: color == .custom ? custom : nil)
         foreground.mask = ClipMask(shape: .rectangle, x: 0.1, y: 0.1, width: 0.8, height: 0.8)
         let document = ProjectDocument(sequence: .init(settings: .init(width: 96, height: 64), tracks: [
             .init(name: "Yellow", kind: .shape, clips: [background]),
@@ -108,4 +114,33 @@ private func keyPixel(_ image: CIImage, x: Int = 0, y: Int = 0) -> [Float] {
         let subjectPixel = keyPixel(previewImage, x: 72, y: 32)
         #expect(subjectPixel[0] > 0.9 && subjectPixel[1] < 0.05 && subjectPixel[2] < 0.05)
     }
+}
+
+@Test func customChromaKeyUsesLinearSampleProtectsNeutralsAndDesaturatesSpill() {
+    let sample=RGBAColor(red:0.7,green:0.1,blue:0.8)
+    let linear=[sample.red,sample.green,sample.blue].map(WhiteBalance.linear).map(Float.init)
+    var settings=ChromaKeySettings(color:.custom,tolerance:0.01,softness:0.1,spill:0,customColor:sample)
+    #expect(keyPixel(ChromaKeyRenderer.apply(settings,to:keyImage(linear,alpha:0.6))) == [0,0,0,0])
+    for neutral in [[Float](repeating:0,count:3),[Float](repeating:0.3,count:3),[Float](repeating:1,count:3),[0,1,0]] {
+        var broad=settings;broad.tolerance=1;broad.softness=1
+        let image=keyImage(neutral,alpha:0.6)
+        let actual=keyPixel(ChromaKeyRenderer.apply(broad,to:image)),expected=keyPixel(image)
+        for channel in 0..<4 {#expect(abs(actual[channel]-expected[channel])<0.00001)}
+    }
+    // A near-key edge retains partial alpha. Spill moves its color toward gray
+    // without changing the matte or creating negative/NaN premultiplied samples.
+    let edge=keyImage([linear[0]+0.02,linear[1]+0.05,linear[2]],alpha:0.6)
+    let original=keyPixel(ChromaKeyRenderer.apply(settings,to:edge))
+    #expect(original[3]>0 && original[3]<0.6)
+    settings.spill=1
+    let suppressed=keyPixel(ChromaKeyRenderer.apply(settings,to:edge))
+    #expect(abs(original[3]-suppressed[3])<0.00001)
+    let before=original.prefix(3).max()!-original.prefix(3).min()!
+    let after=suppressed.prefix(3).max()!-suppressed.prefix(3).min()!
+    #expect(after<before)
+    #expect(suppressed.allSatisfy{$0.isFinite && $0>=0})
+    let sumBefore=original.prefix(3).reduce(0,+),sumAfter=suppressed.prefix(3).reduce(0,+)
+    #expect(abs(sumBefore-sumAfter)<0.00001)
+    settings.isEnabled=false
+    #expect(ChromaKeyRenderer.apply(settings,to:edge) === edge)
 }

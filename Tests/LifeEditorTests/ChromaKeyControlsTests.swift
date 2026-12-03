@@ -35,3 +35,27 @@ import LifeCore
     try store.document.validate();store.selection=store.document.sequence.tracks[1].clips[0].id
     let baseline=store.document;store.setSelectedChromaKey(.init());#expect(store.document==baseline)
 }
+
+@MainActor @Test func customChromaKeyEditsPersistUndoAndRejectNeutralOrStaleSamples()throws {
+    let store=EditorStore(),first=Clip(duration:.init(value:2,timescale:1),title:.init(text:"First")),second=Clip(start:.init(value:2,timescale:1),duration:.init(value:2,timescale:1),title:.init(text:"Second"))
+    let initial=ProjectDocument(sequence:.init(tracks:[.init(name:"Titles",kind:.title,clips:[first,second])]))
+    store.replace(initial);store.selection=first.id
+    store.setSelectedChromaKey(.init(color:.custom,customColor:.init(red:0,green:1,blue:0)))
+    let before=store.document,sample=RGBAColor(red:0.7,green:0.1,blue:0.8)
+    store.setSelectedCustomKeyColor(sample,clipID:first.id)
+    let changed=store.document
+    #expect(store.selectedClip?.chromaKey?.customColor==sample)
+    #expect(try ProjectDocument.decode(changed.encoded())==changed)
+    store.undo();#expect(store.document==before);store.redo();#expect(store.document==changed)
+    store.setSelectedCustomKeyColor(.black,clipID:first.id);#expect(store.document==changed)
+    #expect(store.error?.contains("opaque")==true)
+    store.selection=second.id
+    store.setSelectedCustomKeyColor(.init(red:1,green:0,blue:0),clipID:first.id)
+    #expect(store.document==changed)
+    store.selection=first.id
+    var locked=changed;locked.sequence.tracks[0].isLocked=true;store.replace(locked)
+    store.setSelectedCustomKeyColor(.init(red:1,green:0,blue:0),clipID:first.id)
+    #expect(store.document==locked)
+    let host=NSHostingView(rootView:ChromaKeyControls(store:store,expanded:true).frame(width:228));host.frame=NSRect(x:0,y:0,width:228,height:360);host.layoutSubtreeIfNeeded()
+    #expect(host.fittingSize.width<=228 && host.fittingSize.height<380)
+}
