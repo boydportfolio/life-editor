@@ -129,7 +129,7 @@ until a checkpoint records complete behavior and verification.
   and native preview/export checks.
 - [x] Ten track blend modes, transition-pair composition, persistence, duplication
   and versioned clipboard round-trip; see the [compositing checkpoint](COMPOSITING-CHECKPOINT.md).
-- [ ] Broader chroma-key edge-quality acceptance, custom key colors, animation,
+- [ ] Broader chroma-key edge-quality acceptance, animation,
   tracking and stabilization.
 - [ ] LUTs and calibrated/HDR scopes as subsequent competitive additions.
 - [ ] Saved export presets, bitrate/quality controls and estimates; explicit ranges, batch delivery and still-frame export.
@@ -146,3 +146,20 @@ organization/placement, functional settings, audio looping and prepared audio
 reverse/varispeed ramps, ordinary drag feedback, reusable text styles and richer
 delivery. Broad boxes above remain open for their full acceptance criteria; audio
 retiming does not complete video retiming or all source-clock relationships.
+
+## December 3 finishing slices
+
+- [x] Project-wide explicit missing-font replacement across unlocked titles and
+  captions, with locked-reference counts, installed-face preview, single undo,
+  saved-project and decoded preview/export checks.
+- [x] Explicit duration-driven Stretch for ordinary unlinked/ungrouped audio and
+  video, with represented duration/speed review, source-window and automation
+  preservation, collision rejection, undo and native audio export checks.
+- [x] Custom opaque chromatic key colors using shared picker/viewer sampling,
+  linear-space rendering, persistence/undo and schema/clipboard protection.
+- [x] Local named transform-motion presets with visible-key capture, rational
+  playhead application, fit/stale/lock checks, bounded protected storage, undo,
+  saved-project and decoded preview/export verification.
+
+The [finishing checkpoint](FINISHING-CHECKPOINT.md) records exact scope and limits.
+Broad phase and owner-workflow acceptance boxes remain open.

@@ -4,6 +4,11 @@ November 27, 2026. This plan incorporates the source audit and competitor resear
 into the existing [requirement register](ROADMAP.md). It adds priorities; it does
 not replace unfinished requirements or mark broad phase gates complete.
 
+Latest bounded work: [December 3 finishing checkpoint](FINISHING-CHECKPOINT.md).
+Project font repair, explicit constant-rate Stretch, custom key colors and named
+transform-motion presets are implemented; the remaining workstreams and broad
+acceptance criteria below apply.
+
 ## Delivery order
 
 | Priority | Scope | Acceptance |

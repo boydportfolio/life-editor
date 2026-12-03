@@ -3,7 +3,7 @@
 Pre-1.0 native Mac editor. The source preview `0.1.0-alpha.1` remains separate from
 current development and does not establish a signed consumer release.
 
-The [November 29 compositing checkpoint](COMPOSITING-CHECKPOINT.md) is the latest
+The [December 3 finishing checkpoint](FINISHING-CHECKPOINT.md) is the latest
 feature summary. [Verification](VERIFICATION.md) records actual checks and limits;
 [the requirement register](ROADMAP.md) retains unfinished scope.
 
@@ -28,7 +28,13 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
 - Motion/property keys, editable numeric property graphs, grouped atomic interpolation,
   and bounded compatible key copy/paste; font previews, favorites/recents and saved
   title/caption appearance styles.
-- Schema-16 projects with legacy migration/future-version protection, autosave and
+- Project-wide missing-font review and explicit replacement across unlocked titles
+  and captions, preserving locked references and individual timing/style fields.
+- Named local transform-motion presets with visible-key capture and playhead
+  application, preserving individual clip content and the target animation clock.
+- Explicit duration-driven Stretch with represented rate/duration review for ordinary
+  audio/video clips; source windows and the existing constant-rate automation mapping persist.
+- Schema-17 projects with legacy migration/future-version protection, autosave and
   recovery, references/relink/portable collection and protected derived sources.
 - Searchable functional settings, custom project/export resolutions and rational
   rates, named export presets/bitrates/ranges/captions and composited PNG frames.
@@ -36,7 +42,7 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
   no-overwrite staged delivery and deferred quit handling.
 - SDR histogram, waveform and RGB parade scopes sampled from the current viewer frame
   at up to 2 Hz while visible.
-- Green/blue chroma key with tolerance, softness, spill reduction and bypass;
+- Green/blue/custom chroma key with tolerance, softness, spill reduction and bypass;
   ten track blend modes shared by preview/export, transitions, duplication and
   versioned clip clipboard round-trips.
 

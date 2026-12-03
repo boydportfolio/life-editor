@@ -551,3 +551,41 @@ LGPL/configuration/system-linkage/inventory checks pass during the build.
 The two optional skipped tests are `driftSparseLongHeldBFrameRangeExportDiagnostic`
 and `generateRenderedProjectGallery`; they are not represented as executed.
 Hosted CI was not rerun: these commits are local and no push/tag/release was made.
+
+## December 3 — finishing slices
+
+The [finishing checkpoint](FINISHING-CHECKPOINT.md) records bounded font repair,
+explicit source Stretch and custom chroma-key colors. The first combined check:
+
+```sh
+LIFE_HELPER_DIRECTORY="$PWD/.local-helpers" LIFE_RUN_MEDIA_INTEGRATION=1 scripts/test.sh --no-parallel
+```
+
+**482 tests across 15 suites passed in 73.893 seconds.** This includes decoded
+preview/export checks for repaired title/caption fonts and custom key colors,
+Stretch package/source-window/automation/undo/collision tests and native stretched
+audio export. The optional long held-B-frame diagnostic and rendered gallery
+generator remain skipped. The final subsequent checks are recorded below.
+
+Independent review found no actionable correctness defect in these slices and
+identified avoidable full-document proposal work in the collapsed Stretch
+inspector; proposal evaluation is now guarded by expansion. A subsequent editor
+regression test exposed a missing conservative armed-playback guard in the new
+Stretch entry point; the entry point now rejects that state explicitly.
+
+Public screenshots, fresh manual pointer/keyboard/VoiceOver acceptance, broad
+real-footage key quality, M1 performance and signed consumer distribution are not
+claimed. Font repair and custom-key feature commits have been pushed to GitHub;
+there is no tag or release.
+
+After saved transform-motion presets and the final Stretch guards, the combined
+native/helper run passes **487 tests across 15 suites in 85.366 seconds**. The same
+two optional diagnostics remain skipped. The optimized app builds in 74.23 seconds;
+strict ad-hoc signature verification and pinned-helper configuration/license/
+inventory checks pass. A separate combined native motion/Stretch check passes
+all 9 targeted tests, including both decoded export fixtures. Independent motion
+review found no actionable correctness issue.
+
+Text-style and export-preset stores now recheck existing preferences before every
+write. Two targeted validation tests cover future-version, malformed, oversized
+and non-data stores without replacing originals, plus successful valid updates.
