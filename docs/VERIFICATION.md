@@ -643,3 +643,20 @@ usability acceptance remain open. The checkout also contains separate ongoing
 master-audio/retiming changes; these checks describe the complete working tree,
 not a claim that all of those changes were included in the interface commits.
 See [the feature checklist](ACCESSIBLE-TOOLS-CHECKPOINT.md).
+
+## December 4 portable SDR LUT import
+
+The working-tree full suite passed 538 tests in 15 suites. Five final targeted
+UI/clipboard checks passed after the additional clip-copy/strength-animation
+regression was added. Seven core/native LUT checks passed: strict parsing and
+malformed data, 65-point/64 MiB bounds, legacy decode and package/split/undo,
+identity/channel swap/strength/bypass/alpha, nonlinear display-sRGB midpoint and
+transparent lifted blacks, and real source `.cube` deletion followed by saved,
+reopened adjustment-layer preview/decoded ProRes export agreement.
+
+The optimized app build, bundled-helper checks and signature verification passed.
+Independent review's color-space/alpha validation gap was addressed. Supported
+scope is SDR sRGB 3D `.cube`, 2–65 points, default 0–1 domains/output; camera-log,
+1D/shaper and HDR workflows remain open. See [LUT checkpoint](LUT-CHECKPOINT.md).
+These are working-tree checks; separate ongoing master-audio/retiming changes
+remain outside the LUT commits. No new manual-interaction or screenshot claim.

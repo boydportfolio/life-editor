@@ -36,7 +36,7 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
   audio/video clips; source windows and the existing constant-rate automation mapping persist.
 - Audio crossfades over authored volume automation, with a separate visible loop
   fade, editable volume points and preservation through ordinary trim/split/retime.
-- Schema-18 projects with legacy migration/future-version protection, autosave and
+- Schema-21 projects with legacy migration/future-version protection, autosave and
   recovery, references/relink/portable collection and protected derived sources.
 - Searchable functional settings, custom project/export resolutions and rational
   rates, named export presets/bitrates/ranges/captions and composited PNG frames.
@@ -58,7 +58,7 @@ The [completion plan](NEXT-STEPS.md) retains the ten workstreams. In particular:
   performance checks.
 - Broader animation/preset workflows and real speech QA.
 - Master limiting/true peaks, animated/custom masks, chroma-key edge quality,
-  tracking/stabilization, LUTs and calibrated/HDR scopes.
+  tracking/stabilization, camera-log/HDR LUT workflows and calibrated/HDR scopes.
 - Broad mixed/VFR/HDR/codec/long-project and corrupt/full-disk/disconnected-drive matrix.
 - Full keyboard/VoiceOver/Reduce Motion, musician/student usability, M1 16GB and
   adaptive-quality measurements, and all three demonstrated owner workflows.
@@ -67,3 +67,6 @@ The [completion plan](NEXT-STEPS.md) retains the ten workstreams. In particular:
 Implemented controls and synthetic fixtures do not close these broad gates. The
 older planning percentage is historical and has not been reassessed. Historical
 implementation/validation records remain in PROGRESS.md and VERIFICATION.md.
+
+Latest completed slice: [local SDR color-look import](LUT-CHECKPOINT.md), with
+portable embedded `.cube` data, direct controls and decoded preview/export tests.

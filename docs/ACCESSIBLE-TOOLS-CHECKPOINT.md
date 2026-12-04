@@ -60,7 +60,7 @@ emphasizes layered editing and keyframe animation. These informed discoverabilit
 no competitor artwork or application code was copied.
 
 The full ROADMAP remains open for its broad acceptance gates. In particular,
-stabilization, tracking, LUT import, broader keying quality, voiceover/ducking,
+stabilization, tracking, camera-log/HDR LUT workflows, broader keying quality, voiceover/ducking,
 multilingual transcription QA and measured owner workflows are not completed by
 this interface work. Every named tool above routes to existing or newly tested
 behavior; no placeholders for those future features were added.
@@ -68,3 +68,9 @@ behavior; no placeholders for those future features were added.
 Native API references:
 [Varispeed rate](https://developer.apple.com/documentation/avfaudio/avaudiounitvarispeed/rate),
 [TimePitch rate](https://developer.apple.com/documentation/avfaudio/avaudiounittimepitch/rate).
+
+## Follow-up: imported color looks
+
+A 26th named **Color looks** tool now imports portable SDR 3D `.cube` LUTs with
+strength, bypass, replacement and removal. [The LUT checkpoint](LUT-CHECKPOINT.md)
+records the supported format, persistence and native export checks.

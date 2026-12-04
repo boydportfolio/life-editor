@@ -4,6 +4,8 @@ November 27, 2026. This plan incorporates the source audit and competitor resear
 into the existing [requirement register](ROADMAP.md). It adds priorities; it does
 not replace unfinished requirements or mark broad phase gates complete.
 
+Latest completed checklist slice: [local color-look import](LUT-CHECKPOINT.md).
+
 Latest interface work: [accessible tools and wider speed](ACCESSIBLE-TOOLS-CHECKPOINT.md).
 
 Latest bounded work: [December 3 finishing checkpoint](FINISHING-CHECKPOINT.md).

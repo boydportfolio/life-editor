@@ -131,7 +131,9 @@ until a checkpoint records complete behavior and verification.
   and versioned clipboard round-trip; see the [compositing checkpoint](COMPOSITING-CHECKPOINT.md).
 - [ ] Broader chroma-key edge-quality acceptance, animation,
   tracking and stabilization.
-- [ ] LUTs and calibrated/HDR scopes as subsequent competitive additions.
+- [x] Local SDR 3D `.cube` import, embedded portable color data, strength/bypass,
+  undo, clipboard and native preview/export verification; see [LUT checkpoint](LUT-CHECKPOINT.md).
+- [ ] Camera-log/shaper/nondefault-domain LUT workflows and calibrated/HDR scopes.
 - [ ] Saved export presets, bitrate/quality controls and estimates; explicit ranges, batch delivery and still-frame export.
 
 Existing phase requirements and release gates above continue to apply.
