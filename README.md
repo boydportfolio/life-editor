@@ -92,8 +92,8 @@ format support, see the [pinned media-helper build](docs/FFMPEG.md).
 
 1. Import footage or music with the import button or **⌘I**.
 2. Select an item in Media, choose In/Out, and use **Add** or drag it to a matching timeline track.
-3. Arrange clips; drag an edge to trim or press **⌘B** to split.
-4. Add a title, choose a look, or drag the audio fade handles.
+3. Select a timeline clip to reveal the labeled editing tools above it. Choose **Trim**, drag the range handles, then **Apply trim**; use **Split** or **⌘B** to cut at the playhead.
+4. Choose **Adjust** for brightness and contrast, **Filters** for a look, or **Audio** for volume and fades. Scroll or search the tool bar for Crop, Mask, Motion, Text, Track and the other editing tools.
 5. Save with the toolbar button or **⌘S**, then use Export (**⌘E**) to render your video.
 
 Normal edits preserve gaps. Same-track collisions do not silently overwrite

@@ -7,7 +7,8 @@ struct TitleLayoutPresetControls:View {
     @State private var expanded=false
     @State private var thumbnails:[TitleLayoutPreset:CGImage]=[:]
     var body:some View {
-        DisclosureGroup("Layout",isExpanded:$expanded){
+        VStack(alignment:.leading,spacing:10){
+            Text("Layouts").font(.headline)
             LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:8){
                 ForEach(TitleLayoutPreset.allCases,id:\.self){preset in
                     Button{apply(preset)}label:{

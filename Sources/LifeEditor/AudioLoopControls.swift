@@ -17,7 +17,8 @@ struct AudioLoopControls: View {
     var body: some View {
         if let clip = store.selectedClip,
            let track = store.document.sequence.tracks.first(where: { $0.clips.contains { $0.id == clip.id } }), track.kind == .audio {
-            DisclosureGroup(clip.loopFade == nil ? "Loop":"Loop · Fade", isExpanded: $expanded) {
+            VStack(alignment:.leading,spacing:12) {
+                Text("Loop audio").font(.headline)
                 VStack(spacing: 10) {
                     if clip.loopFade != nil {
                         HStack {
@@ -29,15 +30,11 @@ struct AudioLoopControls: View {
                                 .disabled(track.isLocked || store.placementProposal != nil)
                         }
                     }
-                    Stepper("Passes · \(passes)", value: $passes, in: 2...128)
-                    HStack {
-                        Text("Crossfade")
-                        TextField("Seconds", value: $fade, format: .number.precision(.fractionLength(4)))
-                            .textFieldStyle(.roundedBorder).accessibilityLabel("Loop crossfade seconds")
-                        Text("s").foregroundStyle(.secondary)
-                    }
-                    Picker("Curve", selection: $curve) { ForEach(LoopCrossfade.allCases, id: \.self) { Text($0.rawValue).tag($0) } }
-                        .disabled(fade == 0)
+                    EditorNumericControl(title:"Repeats",value:Binding(get:{Double(passes)},set:{passes=Int($0.rounded())}),range:2...128,step:1,format:"%.0f")
+                    EditorNumericControl(title:"Crossfade seconds",value:$fade,range:0...max(0,clip.duration.seconds/2),step:0.01,format:"%.4f")
+                    HStack{ForEach(LoopCrossfade.allCases,id:\.self){option in
+                        Button{curve=option}label:{Text(option.rawValue).font(.caption.weight(.medium)).padding(10).background(curve == option ? Color.accentColor.opacity(0.2):.white.opacity(0.06),in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain)
+                    }}.disabled(fade == 0)
                     Button("Create Loop") {
                         do {
                             let candidate = try AudioLoopEditing.repeating(clipID: clip.id, count: passes,

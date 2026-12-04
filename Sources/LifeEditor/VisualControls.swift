@@ -121,18 +121,19 @@ struct TitleControls:View {
             TextPresetControls(store:store)
             TitleFontControls(store:store)
             CaptionWordTimingControls(store:store)
-            Picker("Animate",selection:Binding(get:{store.selectedClip?.title?.animation?.kind.rawValue ?? ""},set:{value in
-                store.editSelected{clip in if let kind=TitleAnimationKind(rawValue:value){var animation=clip.title?.animation ?? TitleAnimation(kind:kind);animation.kind=kind;clip.title?.animation=animation}else{clip.title?.animation=nil}}
-            })){
-                Text("None").tag("")
-                ForEach(TitleAnimationKind.allCases,id:\.self){Text($0.rawValue.capitalized).tag($0.rawValue)}
+            Text("Text entrance").font(.caption.weight(.semibold)).frame(maxWidth:.infinity,alignment:.leading)
+            LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6){
+                Button{store.editSelected{$0.title?.animation=nil}}label:{Text("None").frame(maxWidth:.infinity).padding(10).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain)
+                ForEach(TitleAnimationKind.allCases,id:\.self){kind in
+                    Button{store.editSelected{clip in var animation=clip.title?.animation ?? TitleAnimation(kind:kind);animation.kind=kind;clip.title?.animation=animation}}label:{Text(kind.rawValue.capitalized).font(.caption.weight(.medium)).frame(maxWidth:.infinity).padding(10).background(store.selectedClip?.title?.animation?.kind == kind ? Color.accentColor.opacity(0.2):.white.opacity(0.06),in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain)
+                }
             }
             if store.selectedClip?.title?.animation != nil{
-                HStack{Text("Duration");TextField("Seconds",value:Binding(get:{store.selectedClip?.title?.animation?.duration ?? 0.5},set:{value in guard value.isFinite,(0.05...10).contains(value) else{return};store.editSelected{$0.title?.animation?.duration=value}}),format:.number.precision(.fractionLength(2))).textFieldStyle(.roundedBorder).accessibilityLabel("Title entrance duration seconds")}
+                EditorNumericControl(title:"Entrance seconds",value:Binding(get:{store.selectedClip?.title?.animation?.duration ?? 0.5},set:{value in store.editSelected{$0.title?.animation?.duration=value}}),range:0.05...10,step:0.05,format:"%.3f")
                 if store.selectedClip?.title?.animation?.kind == .slide{
-                    Picker("Direction",selection:Binding(get:{store.selectedClip?.title?.animation?.direction ?? 0},set:{value in store.editSelected{$0.title?.animation?.direction=value}})){
-                        Image(systemName:"arrow.left").tag(0);Image(systemName:"arrow.right").tag(1);Image(systemName:"arrow.up").tag(2);Image(systemName:"arrow.down").tag(3)
-                    }.pickerStyle(.segmented).accessibilityLabel("Title entrance direction")
+                    LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6){ForEach(Array(["arrow.left","arrow.right","arrow.up","arrow.down"].enumerated()),id:\.offset){index,symbol in
+                        ClipToolButton(title:["Left","Right","Up","Down"][index],symbol:symbol,selected:store.selectedClip?.title?.animation?.direction == index){store.editSelected{$0.title?.animation?.direction=index}}
+                    }}
                 }
             }
             HStack{color("Text",\.color);color("Background",\.background)}

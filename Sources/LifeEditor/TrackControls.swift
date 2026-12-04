@@ -8,18 +8,22 @@ struct TrackControls:View {
     private var track:Track?{store.document.sequence.tracks.first{$0.clips.contains{$0.id==store.selection}}}
     var body:some View{
         if let track,let index=store.document.sequence.tracks.firstIndex(where:{$0.id==track.id}){
-            DisclosureGroup("Track",isExpanded:$expanded){
+            VStack(alignment:.leading,spacing:14){
                 VStack(spacing:10){
-                    TextField("Name",text:Binding(get:{self.track?.name ?? track.name},set:{store.apply(.renameTrack(trackID:track.id,name:$0))})).textFieldStyle(.roundedBorder).accessibilityLabel("Track name").disabled(track.isLocked)
+                    TextField("Name",text:Binding(get:{self.track?.name ?? track.name},set:{store.apply(.renameTrack(trackID:track.id,name:$0))})).textFieldStyle(.plain).padding(10).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:10)).accessibilityLabel("Track name").disabled(track.isLocked)
                     if track.kind != .audio,track.kind != .adjustment {
-                        Picker("Blend",selection:Binding(get:{self.track?.blendMode ?? .normal},set:{store.setTrackBlendMode($0,trackID:track.id)})){
-                            ForEach(TrackBlendMode.allCases,id:\.self){mode in Text(mode.displayName).tag(mode)}
-                        }.disabled(track.isLocked).accessibilityLabel("Track blend mode").help("Blend every clip on this track with the picture below")
+                        Text("Blend with layers below").font(.caption).foregroundStyle(.secondary)
+                        LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6){
+                            ForEach(TrackBlendMode.allCases,id:\.self){mode in
+                                Button{store.setTrackBlendMode(mode,trackID:track.id)}label:{Text(mode.displayName).font(.caption.weight(.medium)).frame(maxWidth:.infinity).padding(.vertical,10).background((self.track?.blendMode ?? .normal) == mode ? Color.accentColor.opacity(0.2):.white.opacity(0.06),in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain).disabled(track.isLocked)
+                            }
+                        }
                     }
                     if !store.compatibleClipDestinationTracks.isEmpty {
-                        Menu("Move clip to track") {
-                            ForEach(store.compatibleClipDestinationTracks){destination in Button(destination.name){store.moveSelectedClip(to:destination.id)}}
-                        }.disabled(track.isLocked || store.selectedIDs.count>1 || store.placementProposal != nil)
+                        Text("Move clip to track").font(.caption).foregroundStyle(.secondary)
+                        ForEach(store.compatibleClipDestinationTracks){destination in
+                            Button{store.moveSelectedClip(to:destination.id)}label:{Label(destination.name,systemImage:"rectangle.on.rectangle").frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain).disabled(track.isLocked || store.selectedIDs.count>1 || store.placementProposal != nil)
+                        }
                     }
                     HStack{
                         Button{store.apply(.reorderTrack(trackID:track.id,to:index+1))}label:{Image(systemName:"arrow.up")}.disabled(index==store.document.sequence.tracks.count-1 || track.isLocked).help("Move track up").accessibilityLabel("Move track up")

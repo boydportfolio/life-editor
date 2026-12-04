@@ -3,7 +3,6 @@ import LifeCore
 
 struct PropertyAnimationControls:View {
     @ObservedObject var store:EditorStore
-    @State private var expanded=false
     @State private var keysExpanded=false
     @State private var graphExpanded=false
     @State private var selectedKeys=Set<UUID>()
@@ -15,23 +14,29 @@ struct PropertyAnimationControls:View {
     private var editable:Bool{store.canEditPropertyKeys && target.map{store.supportsPropertyAnimation($0)} == true}
     var body:some View {
         if !store.propertyAnimationChoices.isEmpty {
-            DisclosureGroup("Animate",isExpanded:$expanded){
-                VStack(spacing:8){
-                    HStack(spacing:4){
-                    Picker("Property",selection:Binding(get:{target?.identity ?? ""},set:{choiceID=$0;selectedKeys=[];refresh()})){
-                        ForEach(store.propertyAnimationChoices,id:\.identity){item in Text(name(item)+(store.supportsPropertyAnimation(item) ? "":" · Read only")).tag(item.identity)}
-                    }.accessibilityLabel("Animated property")
-                    keyButton("chart.xyaxis.line","Edit property curve",disabled:curve==nil){graphExpanded=true}
+            VStack(alignment:.leading,spacing:12){
+                Text("Animate a property").font(.headline)
+                LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6){
+                    ForEach(store.propertyAnimationChoices,id:\.identity){item in
+                        Button{choiceID=item.identity;selectedKeys=[];refresh()}label:{
+                            Text(name(item)+(store.supportsPropertyAnimation(item) ? "":" · Read only")).font(.caption.weight(.medium))
+                                .frame(maxWidth:.infinity,minHeight:32).padding(6)
+                                .background(target?.identity==item.identity ? Color.accentColor.opacity(0.22):.white.opacity(0.06),in:RoundedRectangle(cornerRadius:9))
+                        }.buttonStyle(.plain).accessibilityAddTraits(target?.identity==item.identity ? .isSelected:[])
                     }
-                    HStack(spacing:4){
-                        keyButton("backward.end","Previous property key",disabled:target.flatMap{store.adjacentPropertyKey($0,direction:-1)}==nil){if let target{store.selectAdjacentPropertyKey(target,direction:-1)}}
-                        TextField("Value",text:$value).textFieldStyle(.roundedBorder).accessibilityLabel("Animated property value").onSubmit{commit()}.disabled(!editable || store.selectedPropertyLocalTime==nil)
-                        keyButton("diamond.fill","Set property key at playhead",disabled:!editable || store.selectedPropertyLocalTime==nil){commit()}
-                        keyButton("forward.end","Next property key",disabled:target.flatMap{store.adjacentPropertyKey($0,direction:1)}==nil){if let target{store.selectAdjacentPropertyKey(target,direction:1)}}
-                        keyButton("list.bullet","Choose property keys",disabled:visibleKeys.isEmpty && !editable){keysExpanded=true}
-                        keyButton("arrow.counterclockwise","Remove property animation",disabled:!editable || curve==nil){if let target{store.removePropertyAnimation(target)}}
-                    }
-                }.padding(.top,8)
+                }.accessibilityLabel("Animated property")
+                if let clip=store.selectedClip,let target,let range=target.range(in:clip) {
+                    EditorNumericControl(title:"Key value",value:Binding(get:{Double(value) ?? target.baseValue(in:clip) ?? range.lowerBound},set:{value=String($0);commit()}),range:range,step:range.upperBound<=1 ? 0.001:0.01,format:"%.4f",onEditingChanged:{active in if active{store.beginGesture()}else{store.endGesture()}})
+                        .disabled(!editable || store.selectedPropertyLocalTime==nil)
+                }
+                LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible()),GridItem(.flexible())],spacing:6){
+                    keyButton("backward.end","Previous",disabled:target.flatMap{store.adjacentPropertyKey($0,direction:-1)}==nil){if let target{store.selectAdjacentPropertyKey(target,direction:-1)}}
+                    keyButton("diamond.fill","Set key",disabled:!editable || store.selectedPropertyLocalTime==nil){commit()}
+                    keyButton("forward.end","Next",disabled:target.flatMap{store.adjacentPropertyKey($0,direction:1)}==nil){if let target{store.selectAdjacentPropertyKey(target,direction:1)}}
+                    keyButton("chart.xyaxis.line","Curve",disabled:curve==nil){graphExpanded=true}
+                    keyButton("list.bullet","Keys",disabled:visibleKeys.isEmpty && !editable){keysExpanded=true}
+                    keyButton("arrow.counterclockwise","Reset",disabled:!editable || curve==nil){if let target{store.removePropertyAnimation(target)}}
+                }
             }.popover(isPresented:$keysExpanded){keyChooser}
                 .popover(isPresented:$graphExpanded){if let target{PropertyCurveGraph(store:store,target:target,selectedIDs:$selectedKeys)}}
                 .onAppear{refresh()}
@@ -60,9 +65,14 @@ struct PropertyAnimationControls:View {
                             Button{if let clip=store.selectedClip{store.seek(clip.start+entry.local)}}label:{Text(String(format:"%.3f s",entry.local.seconds)).monospacedDigit()}.buttonStyle(.plain).accessibilityLabel("Go to property key")
                             Spacer()
                             Text(String(format:"%.3f",entry.point.value)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                            Menu(entry.point.interpolation.rawValue.capitalized){
-                                ForEach([Interpolation.linear,.eased,.hold],id:\.rawValue){mode in Button(mode.rawValue.capitalized){if let target{store.setPropertyInterpolation(target,pointID:entry.point.id,curve:mode)}}}
-                            }.fixedSize().accessibilityLabel("Property key interpolation").disabled(!editable)
+                            HStack(spacing:3){
+                                ForEach([Interpolation.linear,.eased,.hold],id:\.rawValue){mode in
+                                    Button{if let target{store.setPropertyInterpolation(target,pointID:entry.point.id,curve:mode)}}label:{
+                                        Text(mode == .eased ? "Ease":mode.rawValue.capitalized).font(.caption2).padding(5)
+                                            .background(entry.point.interpolation==mode ? Color.accentColor.opacity(0.25):.white.opacity(0.06),in:RoundedRectangle(cornerRadius:6))
+                                    }.buttonStyle(.plain).accessibilityLabel("Property key \(mode.rawValue) interpolation")
+                                }
+                            }.disabled(!editable)
                         }
                     }
                 }
@@ -70,7 +80,7 @@ struct PropertyAnimationControls:View {
         }.padding(12).frame(width:350,height:min(300,CGFloat(visibleKeys.count*38+70)))
     }
     private func keyButton(_ symbol:String,_ label:String,disabled:Bool,action:@escaping ()->Void)->some View {
-        Button(action:action){Image(systemName:symbol).frame(width:26,height:28)}.buttonStyle(.plain).help(label).accessibilityLabel(label).disabled(disabled)
+        Button(action:action){VStack(spacing:5){Image(systemName:symbol);Text(label).font(.caption2).lineLimit(2)}.frame(maxWidth:.infinity,minHeight:44).padding(5).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:9))}.buttonStyle(.plain).help(label).accessibilityLabel(label).disabled(disabled)
     }
     private func name(_ target:PropertyAnimation)->String {
         if let id=target.effectID,let effect=store.selectedClip?.effects?.first(where:{$0.id==id}){return (NativeEffectRegistry.definition(for:effect.stableID)?.name ?? "Effect")+" · "+(target.parameter ?? "Strength")}

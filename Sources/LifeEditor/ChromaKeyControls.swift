@@ -19,40 +19,33 @@ extension EditorStore {
 
 struct ChromaKeyControls:View {
     @ObservedObject var store:EditorStore
-    @State private var expanded:Bool
-    init(store:EditorStore,expanded:Bool=false){self.store=store;_expanded=State(initialValue:expanded)}
+    init(store:EditorStore,expanded:Bool=false){self.store=store}
     var body:some View {
         if store.selectedAcceptsMask,let clipID=store.selection {
-            DisclosureGroup("Chroma key",isExpanded:$expanded){
-                VStack(spacing:8){
-                    HStack {
-                        Toggle("Enabled",isOn:Binding(get:{store.selectedClip?.chromaKey?.isEnabled ?? false},set:{value in update{$0.isEnabled=value}})).toggleStyle(.checkbox)
-                        Spacer()
-                        Picker("Key color",selection:Binding(get:{store.selectedClip?.chromaKey?.color ?? .green},set:{value in update{
-                            $0.color=value
-                            if value == .custom,$0.customColor==nil{$0.customColor = .init(red:0,green:1,blue:0)}
-                        }})){
-                            Text("Green").tag(ChromaKeySettings.KeyColor.green);Text("Blue").tag(ChromaKeySettings.KeyColor.blue);Text("Custom").tag(ChromaKeySettings.KeyColor.custom)
-                        }.labelsHidden().accessibilityLabel("Chroma key color").frame(maxWidth:100)
+            VStack(alignment:.leading,spacing:18){
+                EditorToggleCard(title:"Remove key color",symbol:"person.crop.rectangle",isOn:Binding(get:{store.selectedClip?.chromaKey?.isEnabled ?? false},set:{value in update{$0.isEnabled=value}}))
+                HStack(spacing:6){
+                    color("Green",.green,"circle.fill")
+                    color("Blue",.blue,"circle.fill")
+                    color("Custom",.custom,"eyedropper")
+                }
+                if store.selectedClip?.chromaKey != nil {
+                    if store.selectedClip?.chromaKey?.color == .custom {
+                        SharedColorPicker(label:"Key sample",color:Binding(get:{store.selectedClip?.chromaKey?.customColor ?? .init(red:0,green:1,blue:0)},set:{store.setSelectedCustomKeyColor($0,clipID:clipID)}),store:store)
                     }
-                    if store.selectedClip?.chromaKey != nil {
-                        if store.selectedClip?.chromaKey?.color == .custom {
-                            SharedColorPicker(label:"Sample",color:Binding(get:{store.selectedClip?.chromaKey?.customColor ?? .init(red:0,green:1,blue:0)},set:{store.setSelectedCustomKeyColor($0,clipID:clipID)}),store:store)
-                        }
-                        slider("Tolerance",\.tolerance)
-                        slider("Softness",\.softness)
-                        slider("Spill",\.spill)
-                        HStack{Button("Reset"){store.setSelectedChromaKey(.init())};Spacer();Button{store.setSelectedChromaKey(nil)}label:{Image(systemName:"trash").frame(width:24,height:24)}.help("Remove chroma key").accessibilityLabel("Remove chroma key")}
-                    }
-                }.padding(.top,8)
+                    slider("Tolerance",\.tolerance)
+                    slider("Soft edge",\.softness)
+                    slider("Remove color spill",\.spill)
+                    HStack{Button("Reset"){store.setSelectedChromaKey(.init())};Spacer();Button("Remove key"){store.setSelectedChromaKey(nil)}}.buttonStyle(.plain).padding(12).background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:12))
+                }
             }
-        }
+        }else{Text("Select a visual clip to remove a background color.").foregroundStyle(.secondary)}
+    }
+    private func color(_ title:String,_ color:ChromaKeySettings.KeyColor,_ symbol:String)->some View {
+        ClipToolButton(title:title,symbol:symbol,selected:store.selectedClip?.chromaKey?.color == color){update{settings in settings.color=color;settings.isEnabled=true;if color == .custom,settings.customColor==nil{settings.customColor = .init(red:0,green:1,blue:0)}}}
     }
     private func update(_ change:(inout ChromaKeySettings)->Void){var settings=store.selectedClip?.chromaKey ?? .init();change(&settings);store.setSelectedChromaKey(settings)}
     private func slider(_ title:String,_ key:WritableKeyPath<ChromaKeySettings,Double>)->some View {
-        VStack(spacing:3){
-            HStack{Text(title);Spacer();Text(String(format:"%.0f%%",(store.selectedClip?.chromaKey?[keyPath:key] ?? 0)*100)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)}
-            Slider(value:Binding(get:{store.selectedClip?.chromaKey?[keyPath:key] ?? 0},set:{value in update{$0[keyPath:key]=value}}),in:0...1,onEditingChanged:{active in if active{store.beginGesture()}else{store.endGesture()}}).accessibilityLabel("Chroma key \(title)")
-        }
+        EditorNumericControl(title:title,value:Binding(get:{store.selectedClip?.chromaKey?[keyPath:key] ?? 0},set:{value in update{$0[keyPath:key]=value}}),range:0...1,step:0.01,format:"%.3f",onEditingChanged:{if $0{store.beginGesture()}else{store.endGesture()}})
     }
 }

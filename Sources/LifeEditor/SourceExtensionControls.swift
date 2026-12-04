@@ -18,10 +18,8 @@ struct SourceExtensionControls:View {
     }
     var body:some View{
         if atBoundary{
-            HStack(spacing:8){
-                TextField("Seconds",value:$seconds,format:.number.precision(.fractionLength(2)))
-                    .textFieldStyle(.roundedBorder).frame(width:60).accessibilityLabel("Freeze extension seconds")
-                Text("s").font(.caption).foregroundStyle(.secondary)
+            VStack(alignment:.leading,spacing:10){
+                EditorNumericControl(title:"Freeze seconds",value:$seconds,range:0.001...86400,step:0.1,format:"%.3f")
                 Button(action:extend){Label("Freeze",systemImage:"snowflake")}
                     .help("Extend with the last source frame")
                     .disabled(preparing || !seconds.isFinite || seconds<=0 || seconds>86400 || store.placementProposal != nil)

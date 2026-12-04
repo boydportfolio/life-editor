@@ -28,7 +28,7 @@ struct TitleFontControls:View {
                     .popover(isPresented:$choosingFamily){
                         VStack(spacing:8){
                             TextField("Search fonts",text:$search).textFieldStyle(.roundedBorder).accessibilityLabel("Search installed font families")
-                            Picker("Show fonts",selection:$scope){Text("All").tag("all");Text("Favorites").tag("favorites");Text("Recent").tag("recent")}.pickerStyle(.segmented)
+                            HStack{ForEach(["all","favorites","recent"],id:\.self){option in Button{scope=option}label:{Text(option.capitalized).padding(10).background(scope == option ? Color.accentColor.opacity(0.2):.white.opacity(0.06),in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain)}}
                             ScrollView{
                                 LazyVStack(spacing:2){
                                     ForEach(families,id:\.self){family in
@@ -46,10 +46,11 @@ struct TitleFontControls:View {
                     }
             }
             if let current {
-                Picker("Face",selection:Binding(get:{currentName},set:{selectFace($0)})){
-                    if !catalog.faces(in:current.family).contains(where:{$0.name==currentName}){Text(current.label).tag(currentName)}
-                    ForEach(catalog.faces(in:current.family)){face in Text(face.label).tag(face.name)}
-                }.accessibilityLabel("Font face and weight").help("Choose font face and weight")
+                ScrollView(.horizontal,showsIndicators:true){HStack(spacing:6){
+                    ForEach(catalog.faces(in:current.family)){face in
+                        Button{selectFace(face.name)}label:{Text(face.label).font(.custom(face.name,size:13)).padding(10).background(face.name == currentName ? Color.accentColor.opacity(0.2):.white.opacity(0.06),in:RoundedRectangle(cornerRadius:10))}.buttonStyle(.plain).accessibilityLabel("Font face \(face.label)")
+                    }
+                }}
             }else{
                 Label("Missing font",systemImage:"exclamationmark.triangle").font(.caption).foregroundStyle(.orange)
                     .help(currentName).accessibilityLabel("Missing font: "+currentName)

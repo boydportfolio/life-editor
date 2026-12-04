@@ -46,14 +46,16 @@ import LifeCore
     store.addVisualKeyframe();#expect(store.document==original)
 }
 
-@MainActor @Test func visualAnimationControlsFitCompactInspector()throws {
+@MainActor @Test func visualAnimationControlsKeepLabeledActionsReadableInNarrowInspector()throws {
     _=NSApplication.shared
     let clip=Clip(duration:.init(value:2,timescale:1),title:.init(text:"Motion")),store=EditorStore()
     store.replace(ProjectDocument(sequence:.init(tracks:[.init(name:"Title",kind:.title,clips:[clip])])))
     store.selection=clip.id;store.seek(.zero);store.addVisualKeyframe()
     let host=NSHostingView(rootView:VisualAnimationControls(store:store).frame(width:228))
-    host.frame=NSRect(x:0,y:0,width:228,height:32);host.layoutSubtreeIfNeeded()
-    #expect(host.fittingSize.width<=228 && host.fittingSize.height<=32)
+    host.frame=NSRect(x:0,y:0,width:228,height:500);host.layoutSubtreeIfNeeded()
+    // The dedicated Motion panel intentionally uses labeled rows, not one icon strip.
+    #expect(host.fittingSize.width<=228)
+    #expect((200...500).contains(host.fittingSize.height))
 }
 
 @Test func visualAnimationViewerAnchorFollowsScaledAndFlippedTitlePosition(){

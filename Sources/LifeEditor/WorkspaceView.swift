@@ -20,6 +20,7 @@ struct WorkspaceView: View {
     @State private var audioPage=0
     @State private var safeGuidePicker=false
     @State private var scopes=false
+    @State private var clipTool:ClipTool = .trim
     var body: some View {
         VStack(spacing:0) {
             toolbar
@@ -52,6 +53,15 @@ struct WorkspaceView: View {
         .tint(accent)
         .sheet(isPresented:$store.showExport){ExportSheet(store:store)}
         .alert("Life Editor",isPresented:Binding(get:{store.error != nil},set:{if !$0 {store.error=nil}})) { Button("OK") { store.error = nil } } message: { Text(store.error ?? "") }
+        .onChange(of:store.selection){_,id in
+            guard id != nil else{return}
+            if store.panel == .title,store.selectedClip?.title != nil{clipTool = .text;return}
+            if store.panel == nil || store.panel == .clip || store.panel == .title {
+                let previousPanel=store.panel
+                store.panel = .clip
+                if previousPanel == .title || !clipTool.isAvailable(in:store){clipTool = store.selectedClip?.title == nil ? .trim:.text}
+            }
+        }
         .onExitCommand{if store.placementProposal != nil{store.cancelPlacement()}else{store.cancelColorSampling()}}
     }
     private var toolbar: some View {
@@ -69,7 +79,7 @@ struct WorkspaceView: View {
                 ForEach(ShapeKind.allCases,id:\.self){kind in Button{store.addShape(kind);shapePicker=false}label:{Image(systemName:shapeIcon(kind)).frame(width:32,height:32)}.buttonStyle(.plain).help(kind.rawValue).accessibilityLabel(kind.rawValue)}
             }.padding(14)}
             icon("pencil.tip", "Drawing", selected:store.panel == .drawing){toggle(.drawing);store.drawingMode=store.panel == .drawing ? 1:0}
-            icon("slider.horizontal.3", "Clip", selected:store.panel == .clip) { toggle(.clip) }
+            icon("slider.horizontal.3", "Clip tools", selected:store.panel == .clip) { clipTool = .trim;toggle(.clip) }
             icon("camera.filters", "Effects", selected:store.panel == .effects){toggle(.effects)}
             icon("bookmark", "Markers",selected:store.panel == .markers){toggle(.markers)}
             icon("waveform", "Audio", selected:store.panel == .audio) {toggle(.audio)}
@@ -134,9 +144,9 @@ struct WorkspaceView: View {
     }
     private var timeline: some View {
         VStack(spacing:0) {
+            ClipActionBar(store:store,selected:activeClipTool,choose:openClipTool)
+            Divider()
             HStack(spacing:8) {
-                icon("scissors", "Split · ⌘B", action:store.split).disabled(store.selection == nil)
-                icon("trash", "Delete · ⌫", action:store.deleteSelection).disabled(store.selection == nil)
                 icon("rectangle.badge.plus","Insert copies · ⇧⌘I"){store.previewPlacement(.insertCopies(clipIDs:store.selectedIDs,at:store.playheadTime),title:"Insert")}.disabled(store.selectedIDs.isEmpty || store.placementProposal != nil)
                 icon("rectangle.fill.on.rectangle.fill","Overwrite copies · ⇧⌘O"){store.previewPlacement(.overwriteCopies(clipIDs:store.selectedIDs,at:store.playheadTime),title:"Overwrite")}.disabled(store.selectedIDs.isEmpty || store.placementProposal != nil)
                 icon("bookmark", "Marker · M", action:store.addMarker)
@@ -151,7 +161,7 @@ struct WorkspaceView: View {
                 PlacementPreviewControls(store:store)
                 Spacer()
                 icon("minus.magnifyingglass", "Zoom out") { store.pixelsPerSecond = max(4,store.pixelsPerSecond/1.4) }
-                Slider(value:Binding(get:{log2(store.pixelsPerSecond)},set:{store.pixelsPerSecond=pow(2,$0)}),in:2...17).frame(width:100).accessibilityLabel("Timeline zoom")
+                EditorValueSlider(value:Binding(get:{log2(store.pixelsPerSecond)},set:{store.pixelsPerSecond=pow(2,$0)}),in:2...17).frame(width:100).accessibilityLabel("Timeline zoom")
                 icon("plus.magnifyingglass", "Zoom in") { store.pixelsPerSecond = min(131072,store.pixelsPerSecond*1.4) }
                 icon("arrow.left.and.right.righttriangle.left.righttriangle.right", "Fit project") { store.pixelsPerSecond = max(4,min(100,900/max(1,store.document.sequence.duration.seconds))) }
             }.padding(.horizontal,10).frame(height:36)
@@ -161,48 +171,167 @@ struct WorkspaceView: View {
     }
     @ViewBuilder private var inspector: some View {
         VStack(alignment:.leading,spacing:16) {
-            HStack { Text(store.panel?.rawValue.capitalized ?? "Clip").font(.headline); Spacer(); icon("xmark", "Close panel") {store.panel=nil} }
+            HStack { Text(inspectorTitle).font(.headline); Spacer(); icon("xmark", "Close panel") {store.panel=nil} }
             if store.panel == .media {
                 MediaLibraryView(store:store)
             } else if store.panel == .effects {EffectBrowser(store:store)}
             else if store.panel == .audio {
-                Picker("Audio tools",selection:$audioPage){Text("Mix").tag(0);Text("Beats").tag(1)}.pickerStyle(.segmented)
+                HStack(spacing:8){
+                    ClipToolButton(title:"Mix",symbol:"slider.vertical.3",selected:audioPage==0){audioPage=0}
+                    ClipToolButton(title:"Beats",symbol:"waveform.path",selected:audioPage==1){audioPage=1}
+                }.accessibilityElement(children:.contain).accessibilityLabel("Audio tools")
                 ScrollView{if audioPage==0{AudioControls(store:store)}else{VStack(spacing:16){audioInspector;MusicalGridControls(store:store)}}}
             }
             else if store.panel == .multicam {ScrollView{multicamInspector;MulticamCutControls(store:store)}}
             else if store.panel == .drawing {DrawingControls(store:store)}
             else if store.panel == .markers {MarkerControls(store:store)}
-            else if let clip = store.selectedClip {
-                ScrollView {VStack(alignment:.leading,spacing:14){
-                TextField("Name",text:Binding(get:{store.selectedClip?.name ?? ""},set:{text in store.editSelected{$0.name=text}})).textFieldStyle(.roundedBorder)
-                if clip.title != nil {
-                    TextField("Text",text:Binding(get:{store.selectedClip?.title?.text ?? ""},set:{text in store.editSelected{$0.title=$0.title?.replacingText(text)}}),axis:.vertical).lineLimit(2...6)
-                    TitleControls(store:store)
-                    HStack { Text("Size"); Slider(value:Binding(get:{store.selectedClip?.title?.fontSize ?? 64},set:{v in store.editSelected{$0.title?.fontSize=v}}),in:16...160,onEditingChanged:gesture) }
-                } else if clip.assetID != nil,clip.freezeFrame == nil {
-                    HStack {
-                        Text("Speed"); Spacer(); Text(String(format:"%.2f×",clip.speed)).monospacedDigit()
-                        icon(clip.preservesPitch ? "lock.fill":"lock.open", "Pitch lock", selected:clip.preservesPitch) { store.editSelected{$0.preservesPitch.toggle()} }
-                            .accessibilityValue(clip.preservesPitch ? "On, preserve pitch":"Off, varispeed")
-                    }
-                    Slider(value:Binding(get:{store.selectedClip?.speed ?? 1},set:{ v in store.setSpeed(v) }),in:0.25...4,step:0.05,onEditingChanged:gesture).accessibilityLabel("Clip speed")
+            else if store.panel == .clip || store.panel == .title {
+                if let clip=store.selectedClip {
+                    HStack(spacing:7){
+                        RoundedRectangle(cornerRadius:3).fill(accent).frame(width:3,height:24)
+                        Text(clip.name).font(.caption.weight(.medium)).lineLimit(1)
+                    }.foregroundStyle(.secondary)
                 }
+                ScrollView{focusedClipControls.padding(.bottom,16)}
+            }else{
+                VStack(spacing:12){
+                    Image(systemName:"hand.tap").font(.system(size:30)).foregroundStyle(accent)
+                    Text("Select a clip").font(.headline)
+                    Text("Choose an editing tool above the timeline.").font(.caption).foregroundStyle(.secondary)
+                }.frame(maxWidth:.infinity).padding(.top,28)
+            }
+            Spacer(minLength:0)
+        }.font(.system(size:12)).padding(16).background(surface)
+    }
+    private var activeClipTool:ClipTool?{
+        switch store.panel {
+        case .clip:return clipTool
+        case .title:return .text
+        case .effects:return store.selectedTransition == nil ? .effects:.transitions
+        case .audio:return audioPage == 0 ? .mixer:.beats
+        case .media:return .media
+        case .markers:return .markers
+        case .drawing:return .drawing
+        case .multicam:return .multicam
+        case nil:return nil
+        }
+    }
+    private var inspectorTitle:String {
+        if store.panel == .title{return ClipTool.text.rawValue}
+        return store.panel == .clip ? clipTool.rawValue:store.panel?.rawValue.capitalized ?? "Clip"
+    }
+    private func openClipTool(_ tool:ClipTool){
+        if tool == .stickers{stickerPicker=true;return}
+        if tool == .shapes{shapePicker=true;return}
+        store.drawingMode=0
+        clipTool=tool
+        switch tool {
+        case .effects:store.selectedTransition=nil;store.panel = .effects
+        case .media:store.panel = .media
+        case .mixer:audioPage=0;store.panel = .audio
+        case .beats:audioPage=1;store.panel = .audio
+        case .markers:store.panel = .markers
+        case .drawing:store.panel = .drawing;store.drawingMode=1
+        case .multicam:store.panel = .multicam
+        case .stickers:stickerPicker=true
+        case .shapes:shapePicker=true
+        default:store.panel = .clip
+        }
+    }
+    @ViewBuilder private var focusedClipControls:some View {
+        VStack(alignment:.leading,spacing:18){
+            switch store.panel == .title ? ClipTool.text:clipTool {
+            case .trim:
+                if store.selectedIsAdjustment {
+                    EditorNumericControl(title:"Layer duration",value:Binding(get:{store.selectedClip?.duration.seconds ?? 1},set:{store.setAdjustmentDuration($0)}),range:0.001...86400,format:"%.3f")
+                }else{TrimEditorControls(store:store)}
+            case .adjust:ClipAdjustmentControls(store:store)
+            case .transform:ClipTransformControls(store:store)
+            case .crop:CropToolControls(store:store)
+            case .mask:MaskControls(store:store,expanded:true)
+            case .chroma:ChromaKeyControls(store:store,expanded:true)
+            case .motion:
+                VisualAnimationControls(store:store)
+                ClipTransformControls(store:store)
+            case .keyframes:
                 PropertyAnimationControls(store:store)
                 AutomationControls(store:store)
-                HStack {
-                    Text("Start").foregroundStyle(.secondary)
-                    TextField("Seconds",value:Binding(get:{store.selectedClip?.start.seconds ?? 0},set:{v in store.setClipStart(v)}),format:.number.precision(.fractionLength(5))).textFieldStyle(.roundedBorder).accessibilityLabel("Clip start in seconds")
-                }
-                if !store.selectedIsAdjustment{VisualControls(store:store)}
-                TrackControls(store:store)
-                if store.selectedIsAdjustment{
-                    HStack{Text("Duration");TextField("Seconds",value:Binding(get:{store.selectedClip?.duration.seconds ?? 0},set:{store.setAdjustmentDuration($0)}),format:.number.precision(.fractionLength(3))).textFieldStyle(.roundedBorder).accessibilityLabel("Adjustment layer duration seconds")}
-                }else{EditControls(store:store)}
-                Text(String(format:"%.3f s",clip.duration.seconds)).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
-                }}
+            case .speed:SpeedToolControls(store:store)
+            case .effects:EffectBrowser(store:store)
+            case .transitions:TransitionsBrowser(store:store)
+            case .audio:ClipAudioControls(store:store){openClipTool(.mixer)}
+            case .timing:ClipTimingTools(store:store)
+            case .text:textInspector
+            case .captions:captionInspector
+            case .arrange:arrangeInspector
+            case .track:TrackControls(store:store,expanded:true)
+            case .mixer:AudioControls(store:store)
+            case .beats:audioInspector;MusicalGridControls(store:store)
+            case .markers:MarkerControls(store:store)
+            case .drawing:DrawingControls(store:store)
+            case .multicam:multicamInspector;MulticamCutControls(store:store)
+            case .media:MediaLibraryView(store:store)
+            case .stickers,.shapes:EmptyView()
             }
-            Spacer()
-        }.font(.system(size:12)).padding(16).background(surface)
+        }.id(store.selection).frame(maxWidth:.infinity,alignment:.leading)
+            .disabled(store.busy || store.terminating || store.placementProposal != nil || (clipTool != .track && store.document.sequence.tracks.contains{$0.isLocked && $0.clips.contains{$0.id==store.selection}}))
+    }
+    @ViewBuilder private var textInspector:some View {
+        if store.selectedClip?.title != nil {
+            TextField("Your text",text:Binding(get:{store.selectedClip?.title?.text ?? ""},set:{text in store.editSelected{$0.title=$0.title?.replacingText(text)}}),axis:.vertical)
+                .textFieldStyle(.plain).lineLimit(3...8).padding(12).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:12)).accessibilityLabel("Title text")
+            TitleControls(store:store)
+            EditorNumericControl(title:"Text size",value:Binding(get:{store.selectedClip?.title?.fontSize ?? 64},set:{value in store.editSelected{$0.title?.fontSize=value}}),range:1...4096,step:1,format:"%.0f",onEditingChanged:gesture)
+        }else{
+            panelAction("Add text",symbol:"text.badge.plus",action:store.addTitle)
+        }
+    }
+    private var captionInspector:some View {
+        VStack(alignment:.leading,spacing:12){
+            panelAction("Add caption",symbol:"plus.bubble",action:store.addManualCaption)
+            panelAction("Import subtitles",symbol:"square.and.arrow.down",action:store.importCaptions)
+            panelAction("Export subtitles",symbol:"square.and.arrow.up",action:store.exportCaptions)
+                .disabled(!store.document.sequence.tracks.contains{$0.kind == .caption && !$0.clips.isEmpty})
+            Text("Transcription language").font(.caption).foregroundStyle(.secondary)
+            LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6){
+                ForEach(LocalTranscription.supportedLocaleIdentifiers,id:\.self){id in
+                    Button{store.transcriptionLocaleIdentifier=id}label:{
+                        Text(Locale.current.localizedString(forIdentifier:id) ?? id).font(.caption).frame(maxWidth:.infinity).padding(9)
+                            .background(store.transcriptionLocaleIdentifier==id ? accent.opacity(0.25):.white.opacity(0.05),in:RoundedRectangle(cornerRadius:9))
+                    }.buttonStyle(.plain).accessibilityAddTraits(store.transcriptionLocaleIdentifier==id ? .isSelected:[])
+                }
+            }
+            if store.transcribing{panelAction("Cancel transcription",symbol:"xmark",action:store.cancelTranscription)}
+            else{panelAction("Transcribe on device",symbol:"waveform.badge.mic",action:store.transcribeSelected)
+                .disabled(store.selectedClip?.assetID==nil || !LocalTranscription.supports(locale:store.transcriptionLocale))}
+            if store.selectedClip?.title != nil {textInspector}
+        }
+    }
+    @ViewBuilder private var arrangeInspector:some View {
+        if let clip=store.selectedClip {
+            TextField("Clip name",text:Binding(get:{store.selectedClip?.name ?? ""},set:{text in store.editSelected{$0.name=text}})).textFieldStyle(.plain)
+                .padding(12).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:12)).accessibilityLabel("Clip name")
+            EditorNumericControl(title:"Start on timeline",value:Binding(get:{store.selectedClip?.start.seconds ?? 0},set:{store.setClipStart($0)}),range:0...86400,format:"%.3f")
+            if store.selectedIsAdjustment {
+                EditorNumericControl(title:"Layer duration",value:Binding(get:{store.selectedClip?.duration.seconds ?? 1},set:{store.setAdjustmentDuration($0)}),range:0.001...86400,format:"%.3f")
+            }
+            panelAction("Duplicate",symbol:"plus.square.on.square"){store.apply(.duplicate(clipID:clip.id,to:clip.end))}
+            panelAction("Copy",symbol:"doc.on.doc"){_ = store.copySelection()}
+            panelAction("Cut",symbol:"scissors",action:store.cutSelection)
+            panelAction("Paste at playhead",symbol:"doc.on.clipboard"){store.pasteSelection()}
+            panelAction("Group selected",symbol:"rectangle.3.group"){store.apply(.group(clipIDs:store.selectedIDs))}.disabled(store.selectedIDs.count<2)
+            panelAction("Ungroup",symbol:"rectangle.3.group.bubble"){store.apply(.ungroup(clipIDs:store.selectedIDs))}
+            panelAction("Link selected",symbol:"link"){store.apply(.link(clipIDs:store.selectedIDs))}.disabled(store.selectedIDs.count<2 || store.selectionIncludesAdjustment)
+            panelAction("Unlink",symbol:"link.badge.plus"){store.apply(.detach(clipIDs:store.selectedIDs))}
+            panelAction("Detach audio",symbol:"waveform",action:store.detachAudio).disabled(clip.assetID==nil || store.selectedUsesOpacity)
+            panelAction("Insert copies",symbol:"rectangle.badge.plus"){store.previewPlacement(.insertCopies(clipIDs:store.selectedIDs,at:store.playheadTime),title:"Insert")}
+            panelAction("Overwrite copies",symbol:"rectangle.fill.on.rectangle.fill"){store.previewPlacement(.overwriteCopies(clipIDs:store.selectedIDs,at:store.playheadTime),title:"Overwrite")}
+            panelAction("Ripple delete",symbol:"delete.left"){store.apply(.rippleDelete(clipID:clip.id))}
+        }
+    }
+    private func panelAction(_ title:String,symbol:String,action:@escaping()->Void)->some View {
+        Button(action:action){Label(title,systemImage:symbol).fontWeight(.medium).frame(maxWidth:.infinity,alignment:.leading).padding(12)
+            .background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:12))}.buttonStyle(.plain)
     }
     private var audioInspector:some View {
         VStack(alignment:.leading,spacing:14){
