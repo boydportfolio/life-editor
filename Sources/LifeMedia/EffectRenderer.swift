@@ -52,7 +52,10 @@ enum EffectRenderer {
                 let seed = Double(effect.seed % 1_000_003) + frame
                 image = noise.value?.apply(extent: image.extent, arguments: [image, amount, seed]) ?? image
             }
-            if effect.stableID.hasPrefix("life.adjust.") {
+            if effect.stableID == CubeLUT.stableID {
+                guard let lut=effect.cubeLUT else{return input}
+                image=CubeLUTRenderer.apply(lut,to:input)
+            } else if effect.stableID.hasPrefix("life.adjust.") {
                 let definition = NativeEffectRegistry.definition(for: effect.stableID)?.parameters.first { $0.name == "value" }
                 let requested = effect.parameters["value"] ?? definition?.defaultValue ?? 0
                 let value = max(definition?.range.lowerBound ?? -10000, min(definition?.range.upperBound ?? 10000, requested))

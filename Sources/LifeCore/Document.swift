@@ -132,7 +132,7 @@ public struct Sequence: Codable, Equatable, Sendable {
     public var duration: RationalTime { tracks.flatMap(\.clips).map(\.end).max() ?? .zero }
 }
 public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
-    public static let currentVersion = 18
+    public static let currentVersion = 21
     public var version: Int; public var id: UUID; public var name: String; public var sequence: Sequence; public var assets: [MediaAsset]
     /// Optional organization and source selections; does not change timeline rendering.
     public var library: MediaLibrary?
@@ -147,6 +147,7 @@ public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
         try library?.validate(assets:assets)
         try DerivedMediaEditing.validate(in:self)
         let settings=sequence.settings
+        var embeddedLUTBytes=0
         if let master=settings.masterGainDB {guard master.isFinite,MasterAudio.gainRange.contains(master) else{throw MasterAudioError.invalidGain}}
         guard (1...16384).contains(settings.width), (1...16384).contains(settings.height),
               (1...240000).contains(settings.frameRate.numerator), (1...1001).contains(settings.frameRate.denominator),
@@ -210,6 +211,12 @@ public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
                 guard animation.isValid, validTime(try animation.elapsedTime(at:clip.duration),signed:true) else { throw DocumentError.invalidTiming }
             }
             for effect in clip.effects ?? [] {
+                if effect.stableID == CubeLUT.stableID {
+                    guard let lut=effect.cubeLUT,lut.isValid else{throw CubeLUTError.invalidCube}
+                    embeddedLUTBytes += lut.cubeData.count
+                    guard embeddedLUTBytes<=CubeLUT.maximumDocumentBytes else{throw CubeLUTError.documentBudget}
+                } else if effect.cubeLUT != nil {throw CubeLUTError.invalidCube}
+
                 guard AdvancedColor.isValid(effect) else { throw DocumentError.invalidTiming }
                 guard !effect.stableID.isEmpty, effect.strength.isFinite, (0...1).contains(effect.strength), effect.parameters.values.allSatisfy(\.isFinite) else { throw DocumentError.invalidTiming }
                 if let definition=NativeEffectRegistry.definition(for:effect.stableID) {

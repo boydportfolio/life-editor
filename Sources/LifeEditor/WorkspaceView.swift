@@ -245,6 +245,7 @@ struct WorkspaceView: View {
                 if store.selectedIsAdjustment {
                     EditorNumericControl(title:"Layer duration",value:Binding(get:{store.selectedClip?.duration.seconds ?? 1},set:{store.setAdjustmentDuration($0)}),range:0.001...86400,format:"%.3f")
                 }else{TrimEditorControls(store:store)}
+            case .luts:LUTControls(store:store)
             case .adjust:ClipAdjustmentControls(store:store)
             case .transform:ClipTransformControls(store:store)
             case .crop:CropToolControls(store:store)

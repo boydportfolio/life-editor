@@ -2,7 +2,7 @@ import LifeCore
 
 /// Every editing section has a named, searchable entry instead of a catch-all panel.
 enum ClipTool:String,CaseIterable {
-    case trim="Trim",adjust="Adjust",effects="Filters",transitions="Transitions",speed="Speed"
+    case trim="Trim",adjust="Adjust",effects="Filters",luts="Color looks",transitions="Transitions",speed="Speed"
     case audio="Audio",transform="Transform",crop="Crop",mask="Mask",chroma="Chroma key"
     case motion="Motion",keyframes="Keyframes",text="Text",captions="Captions",timing="Timing"
     case arrange="Arrange",track="Track",mixer="Mixer",beats="Beats",markers="Markers"
@@ -11,6 +11,7 @@ enum ClipTool:String,CaseIterable {
     var symbol:String {
         switch self {
         case .trim:"crop";case .adjust:"sun.max";case .effects:"camera.filters";case .transitions:"square.on.square"
+        case .luts:"cube.transparent"
         case .speed:"speedometer";case .audio:"speaker.wave.2";case .transform:"arrow.up.left.and.arrow.down.right"
         case .crop:"crop.rotate";case .mask:"circle.lefthalf.filled";case .chroma:"eyedropper.halffull"
         case .motion:"move.3d";case .keyframes:"diamond";case .text:"textformat";case .captions:"captions.bubble"
@@ -25,6 +26,7 @@ enum ClipTool:String,CaseIterable {
         case .trim:"cut start end in out ripple"
         case .adjust:"brightness contrast exposure saturation color balance curves hsl levels"
         case .effects:"looks presets grain vhs filters"
+        case .luts:"lut cube color lookup table import custom look grade"
         case .transitions:"dissolve fade wipe slide boundary"
         case .speed:"slow slower fast faster reverse ramp stretch rate pitch"
         case .audio:"volume sound gain fades mute"
@@ -57,7 +59,7 @@ enum ClipTool:String,CaseIterable {
     @MainActor func isAvailable(in store:EditorStore)->Bool {
         switch self {
         case .media,.text,.captions,.mixer,.beats,.markers,.stickers,.shapes,.drawing,.multicam:return true
-        case .adjust,.effects:return store.selectedAcceptsVisualEffects
+        case .adjust,.effects,.luts:return store.selectedAcceptsVisualEffects
         case .mask,.chroma:return store.selectedAcceptsMask
         case .transform,.crop,.motion:
             return store.selectedClip != nil && !store.selectedIsAdjustment && store.document.sequence.tracks.first{$0.clips.contains{$0.id==store.selection}}?.kind != .audio

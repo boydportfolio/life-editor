@@ -30,21 +30,39 @@ extension EditorStore {
     }
     func setEffectEnabled(id:UUID,enabled:Bool){editSelected{clip in if let index=clip.effects?.firstIndex(where:{$0.id==id}){clip.effects?[index].isEnabled=enabled}}}
     func resetAdjustments(){editSelected{$0.effects?.removeAll{$0.stableID.hasPrefix("life.adjust.")}}}
-    static var effectSettingsPasteboardType:NSPasteboard.PasteboardType{.init("org.lifeeditor.effect-settings")}
+    static var effectSettingsPasteboardType:NSPasteboard.PasteboardType{.init("org.lifeeditor.effect-settings.v2")}
     func copyEffectSettings(to pasteboard:NSPasteboard = .general){
         guard selectedAcceptsVisualEffects else{return}
-        do{let data=try JSONEncoder().encode(EffectSettingsClipboard(effects:selectedClip?.effects ?? []));pasteboard.clearContents();guard pasteboard.setData(data,forType:Self.effectSettingsPasteboardType) else{throw EffectClipboardError.invalid}}catch{self.error=error.localizedDescription}
+        do{
+            try document.validate()
+            let effects=selectedClip?.effects ?? []
+            guard effects.count<=256 else{throw EffectClipboardError.invalid}
+            let data=try JSONEncoder().encode(EffectSettingsClipboard(effects:effects))
+            guard data.count<=8*1024*1024 else{throw EffectClipboardError.tooLarge}
+            pasteboard.clearContents()
+            guard pasteboard.setData(data,forType:Self.effectSettingsPasteboardType) else{throw EffectClipboardError.invalid}
+        }catch{self.error=error.localizedDescription}
     }
     func pasteEffectSettings(from pasteboard:NSPasteboard = .general){
-        guard selectedAcceptsVisualEffects else{return}
+        guard selectedAcceptsVisualEffects,!terminating,!busy,placementProposal==nil,!(playing && switchArmed) else{return}
         do{
-            guard let data=pasteboard.data(forType:Self.effectSettingsPasteboardType),data.count<=1_048_576 else{throw EffectClipboardError.invalid}
+            let modern=pasteboard.data(forType:Self.effectSettingsPasteboardType)
+            guard let data=modern ?? pasteboard.data(forType:.init("org.lifeeditor.effect-settings")),data.count<=8*1024*1024 else{throw EffectClipboardError.invalid}
             let payload=try JSONDecoder().decode(EffectSettingsClipboard.self,from:data)
-            guard payload.version==1,payload.effects.count<=256 else{throw EffectClipboardError.invalid}
+            guard payload.effects.count<=256 else{throw EffectClipboardError.invalid}
+            if modern != nil {
+                guard payload.version==2,let version=payload.projectVersion,(1...ProjectDocument.currentVersion).contains(version),
+                      version>=21 || payload.effects.allSatisfy({$0.cubeLUT==nil && $0.stableID != CubeLUT.stableID}) else{throw EffectClipboardError.invalid}
+            }else{
+                guard payload.version==1,payload.effects.allSatisfy({$0.cubeLUT==nil && $0.stableID != CubeLUT.stableID}) else{throw EffectClipboardError.invalid}
+            }
             let effects=payload.effects.map{effect in var effect=effect;effect.id=UUID();return effect}
             editSelected{$0.effects=effects}
         }catch{self.error=error.localizedDescription}
     }
 }
-private struct EffectSettingsClipboard:Codable{var version=1;var effects:[EffectInstance]}
-private enum EffectClipboardError:LocalizedError{case invalid;var errorDescription:String?{"Copy effect settings before pasting."}}
+private struct EffectSettingsClipboard:Codable{var version=2;var projectVersion:Int?=ProjectDocument.currentVersion;var effects:[EffectInstance]}
+private enum EffectClipboardError:LocalizedError{
+    case invalid,tooLarge
+    var errorDescription:String?{switch self{case .invalid:"These effect settings are invalid or require a newer Life Editor.";case .tooLarge:"Copy fewer effects at once (8 MB maximum)."}}
+}

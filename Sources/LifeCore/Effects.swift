@@ -24,7 +24,8 @@ public struct EffectInstance: Identifiable, Codable, Equatable, Sendable {
     public var seed: UInt64
     public var isEnabled: Bool
     public var camcorderDate: CamcorderDateOverlay?
-    public init(id: UUID = UUID(), stableID: String, parameters: [String:Double] = [:], strength: Double = 1, seed: UInt64 = 0, isEnabled: Bool = true, camcorderDate: CamcorderDateOverlay? = nil) { self.camcorderDate=camcorderDate; self.id=id; self.stableID=stableID; self.parameters=parameters; self.strength=strength; self.seed=seed; self.isEnabled=isEnabled }
+    public var cubeLUT: CubeLUT?
+    public init(id: UUID = UUID(), stableID: String, parameters: [String:Double] = [:], strength: Double = 1, seed: UInt64 = 0, isEnabled: Bool = true, camcorderDate: CamcorderDateOverlay? = nil, cubeLUT: CubeLUT? = nil) { self.cubeLUT=cubeLUT; self.camcorderDate=camcorderDate; self.id=id; self.stableID=stableID; self.parameters=parameters; self.strength=strength; self.seed=seed; self.isEnabled=isEnabled }
 }
 /// Stable original look identifiers. Rendering owns each definition's implementation.
 public enum NativeEffectRegistry {
@@ -52,7 +53,8 @@ public enum NativeEffectRegistry {
         .init(stableID:"life.adjust.hsl",name:"HSL",parameters:AdvancedColor.hueBands.flatMap { band in [.init(name:band+"Hue",defaultValue:0,range:-60...60,supportsAnimation:false),.init(name:band+"Saturation",defaultValue:0,range:-1...1,supportsAnimation:false),.init(name:band+"Lightness",defaultValue:0,range:-1...1,supportsAnimation:false)] },supportsAnimation:false)
     ]
     public static let whiteBalance=EffectDefinition(stableID:WhiteBalance.stableID,name:"White Balance",parameters:WhiteBalance.channels.map{.init(name:$0,defaultValue:1,range:0.25...4,supportsAnimation:false)},supportsAnimation:false)
-    public static func definition(for stableID: String) -> EffectDefinition? { (definitions+adjustments+advancedAdjustments+[whiteBalance]).first { $0.stableID == stableID } }
+    public static let importedLUT=EffectDefinition(stableID:CubeLUT.stableID,name:"Imported LUT")
+    public static func definition(for stableID: String) -> EffectDefinition? { (definitions+adjustments+advancedAdjustments+[whiteBalance,importedLUT]).first { $0.stableID == stableID } }
     public static func make(_ stableID: String, strength: Double = 1, seed: UInt64 = 0) -> EffectInstance {
         EffectInstance(stableID:stableID,parameters:Dictionary(uniqueKeysWithValues:(definition(for:stableID)?.parameters ?? []).map { ($0.name,$0.defaultValue) }),strength:strength,seed:seed)
     }
