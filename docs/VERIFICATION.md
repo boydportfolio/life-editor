@@ -613,3 +613,33 @@ Final optimized `scripts/build-app.sh` passes in **57.85 seconds**; strict ad-ho
 signature verification and bundled pinned-helper configuration/license/inventory
 checks pass. All six finishing/reliability slices are committed to GitHub. No tag,
 release, notarization or new manual UI acceptance is claimed.
+
+## December 4 named tools and wider constant speed
+
+` scripts/test.sh --no-parallel ` passed 527 tests in 15 suites in the working
+checkout. Gated media cases retain their opt-in behavior. Separately,
+`LIFE_RUN_MEDIA_INTEGRATION=1 scripts/test.sh --filter extendedVideoSpeed` passed
+native 0.1x/16x moving-video preview/decoded-export agreement and duration checks.
+The corresponding extended constant-speed audio check passed all four
+rate/pitch combinations, checking decoded WAV sample duration and frequency;
+the existing stretch preview/export test passed alongside it.
+
+31 focused tool-catalog/automation/motion/property tests passed. The new labeled
+controls replace former one-row/collapsed layout assumptions; narrow-panel tests
+continue to check actual fitting widths. An overflow guard test now rejects
+16.1x rather than the newly supported 4.1x. The master-limiter invalid-input test
+binds the side-effecting call before the negated expectation so the assertion
+checks the actual returned Boolean.
+
+Independent review corrections: signed source slips, preserving untouched
+numeric precision, explicit title-panel intent, source-bound trim quantization
+and draft source-frame preview. The release app build and helper/signature checks
+passed; compiler output retains existing deprecation/concurrency warnings.
+
+A fresh native manual inspection was attempted but the computer-use native pipe
+failed to start. No screenshot was substituted or published. Existing owner
+sessions were not force-quit. Running-app interaction/VoiceOver and new-user
+usability acceptance remain open. The checkout also contains separate ongoing
+master-audio/retiming changes; these checks describe the complete working tree,
+not a claim that all of those changes were included in the interface commits.
+See [the feature checklist](ACCESSIBLE-TOOLS-CHECKPOINT.md).

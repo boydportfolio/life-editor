@@ -47,7 +47,7 @@ explicit release-quality gates.
 - [ ] One volume envelope shared by level/edge fades/points; dB/silence; opacity and other properties share linear/eased/hold evaluator; next/previous/copy/paste/multi-point.
 - [ ] Cached multiresolution per-channel waveforms/thumbnails/proxies, sample audio placement, frame-aligned video.
 - [ ] Gain/pan/mute/solo/channel routing/meters/peak/loudness/optional normalize/EQ/limiter, visible clipping, no silent export processing.
-- [ ] Constant 0.25–4× speed, linked/independent AV, pitch lock/varispeed, temporary playback rate separate; duration/waveform/marker/envelope remapping.
+- [ ] Constant 0.1–16× speed, linked/independent AV, pitch lock/varispeed, temporary playback rate separate; duration/waveform/marker/envelope remapping.
 - [ ] Boundary Loop (audio crossfade)/Stretch/Freeze explicit actions; reverse/freeze/speed ramps and expensive editable intermediate caches (Phase 2 completion).
 - [ ] New/open/recent/close/save/save-as/duplicate/revert, undo/redo/cut/copy/paste/select-all/import/relink/collect/export/settings.
 - [ ] Versioned package JSON/resources/optional collected media/recovery; rational time and frame rates; stable IDs; unknown effect/font/media preservation.
@@ -167,3 +167,16 @@ retiming does not complete video retiming or all source-clock relationships.
 
 The [finishing checkpoint](FINISHING-CHECKPOINT.md) records exact scope and limits.
 Broad phase and owner-workflow acceptance boxes remain open.
+
+## December 4 accessible tool and speed slices
+
+- [x] Replace the generic More inspector with 25 named, searchable editing
+  sections above the timeline, preserving existing editing capabilities.
+- [x] Custom visual trim draft/Apply/source preview, precise numeric controls,
+  crop/mask/key tools and directly discoverable animation/track operations.
+- [x] Expand constant clip speed to 0.1–16x with source-clock validation and
+  native decoded audio/video checks; retain explicit 0.25–4x ramp limits.
+
+See [accessible tools checkpoint](ACCESSIBLE-TOOLS-CHECKPOINT.md) for the complete
+feature mapping and remaining competitive additions. This does not close the
+broad Phase 1/3/4 gates or claim all competitor features are implemented.
