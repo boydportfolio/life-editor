@@ -100,7 +100,7 @@ public struct MarkerRange: Equatable, Sendable {
 public enum MarkerResolver {
     public static func sequenceRange(_ marker: Marker, in document: ProjectDocument) -> MarkerRange? {
         guard let id=marker.clipID else { return MarkerRange(start:marker.time,duration:marker.duration) }
-        guard let clip=document.sequence.tracks.flatMap(\.clips).first(where: { $0.id == id }), clip.speed.isFinite, (0.25...4).contains(clip.speed),
+        guard let clip=document.sequence.tracks.flatMap(\.clips).first(where: { $0.id == id }), clip.speed.isFinite, ClipSpeedLimits.range.contains(clip.speed),
               let sourceEnd=try? clip.checkedSourceTime(at:clip.end) else { return nil }
         let start=max(marker.time,clip.sourceStart)
         let sourceDuration:RationalTime

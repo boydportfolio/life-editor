@@ -6,7 +6,7 @@ public enum SourceStretchError: Error, LocalizedError {
         switch self {
         case .unsupported: return "Select an ordinary audio or video clip to stretch."
         case .relationships: return "Unlink and ungroup this clip before stretching; use multicam timing controls for camera groups."
-        case .invalidDuration: return "Choose a positive duration requiring a speed from 0.25× to 4×."
+        case .invalidDuration: return "Choose a positive duration requiring a speed from 0.1× to 16×."
         }
     }
 }
@@ -36,7 +36,7 @@ public struct SourceStretchProposal: Sendable {
         guard clip.linkID == nil, clip.groupID == nil,
               !TrackDuplication.isMulticamMember(track, in: document) else { throw SourceStretchError.relationships }
         let speed = clip.speed * clip.duration.seconds / duration.seconds
-        guard speed.isFinite, (0.25...4).contains(speed) else { throw SourceStretchError.invalidDuration }
+        guard speed.isFinite, ClipSpeedLimits.range.contains(speed) else { throw SourceStretchError.invalidDuration }
         let editor = ProjectEditor(document: document)
         try editor.perform(.retime(clipID: clipID, speed: speed, preservesPitch: clip.preservesPitch))
         let changed = editor.document.sequence.tracks.flatMap(\.clips).first { $0.id == clipID }!

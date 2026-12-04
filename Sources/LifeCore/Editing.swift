@@ -145,7 +145,7 @@ public enum EditCommand: Sendable {
             }
         case .retime(let id, let speed, let preservesPitch):
             try rejectAdjustments(in:[id])
-            guard speed.isFinite, (0.25...4).contains(speed) else { throw DocumentError.invalidTiming }
+            guard speed.isFinite, ClipSpeedLimits.range.contains(speed) else { throw DocumentError.invalidTiming }
             guard try find(id).freezeFrame == nil else{throw DocumentError.invalidTiming}
             let newRate=Int64((speed*1_000_000).rounded())
             for t in next.sequence.tracks.indices {

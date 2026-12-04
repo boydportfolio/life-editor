@@ -168,7 +168,7 @@ public struct ProjectDocument: Identifiable, Codable, Equatable, Sendable {
         for asset in assets { guard validTime(asset.duration), asset.duration > .zero else { throw DocumentError.invalidTiming } }
         for clip in clips {
             guard validTime(clip.start), validTime(clip.duration), clip.duration > .zero, validTime(clip.sourceStart,signed:adjustmentIDs.contains(clip.id)),
-                  clip.speed.isFinite, (0.25...4).contains(clip.speed), clip.volume.baseValue.isFinite, clip.opacity.baseValue.isFinite,
+                  clip.speed.isFinite, ClipSpeedLimits.range.contains(clip.speed), clip.volume.baseValue.isFinite, clip.opacity.baseValue.isFinite,
                   (0...AudioSettings.maximumLinearGain).contains(clip.volume.baseValue), (0...1).contains(clip.opacity.baseValue),
                   clip.title == nil || (clip.title!.fontSize.isFinite && (1...4096).contains(clip.title!.fontSize)) else { throw DocumentError.invalidTiming }
             if let frozen=clip.freezeFrame {

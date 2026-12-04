@@ -6,13 +6,18 @@ import CryptoKit
 /// Replaceable native intermediates keep AVFoundation's real-time pitch latency
 /// out of document timing. Preview and export read the same rendered samples.
 enum AudioRetime {
+    static func varispeedRates(for rate: Double) -> [Double] {
+        if rate < 0.25 { return [0.25, rate / 0.25] }
+        if rate > 4 { return [4, rate / 4] }
+        return [rate]
+    }
     static func render(asset: AVAsset, clip: Clip) async throws -> URL {
         let directory = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("org.lifeeditor.retime", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let originalURL = (asset as? AVURLAsset)?.url
         let metadata = try originalURL?.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey])
-        let key = "v2|\(originalURL?.path ?? "")|\(metadata?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(metadata?.fileSize ?? 0)|\(clip.sourceStart)|\(clip.duration)|\(clip.speed)|\(clip.preservesPitch)"
+        let key = "v3|\(originalURL?.path ?? "")|\(metadata?.contentModificationDate?.timeIntervalSince1970 ?? 0)|\(metadata?.fileSize ?? 0)|\(clip.sourceStart)|\(clip.duration)|\(clip.speed)|\(clip.preservesPitch)"
         let digest = SHA256.hash(data: Data(key.utf8)).map { String(format: "%02x", $0) }.joined()
         let cachedURL = directory.appendingPathComponent("\(digest).wav")
         if FileManager.default.fileExists(atPath: cachedURL.path) { return cachedURL }
@@ -59,15 +64,24 @@ enum AudioRetime {
         guard input.length > 0, input.length <= Int64(UInt32.max) else { throw MediaError.exportUnavailable }
         let engine = AVAudioEngine()
         let player = AVAudioPlayerNode()
-        let speed: AVAudioNode
+        let speeds: [AVAudioNode]
         if clip.preservesPitch {
-            let pitch = AVAudioUnitTimePitch(); pitch.rate = Float(clip.speed); speed = pitch
+            let pitch = AVAudioUnitTimePitch(); pitch.rate = Float(clip.speed); speeds = [pitch]
         } else {
-            let variable = AVAudioUnitVarispeed(); variable.rate = Float(clip.speed); speed = variable
+            // Each native varispeed unit accepts only 0.25...4. Cascading two
+            // units supports our full constant-rate range without silent clamping.
+            speeds = varispeedRates(for: clip.speed).map { rate in
+                let unit = AVAudioUnitVarispeed(); unit.rate = Float(rate); return unit
+            }
         }
-        engine.attach(player); engine.attach(speed)
-        engine.connect(player, to: speed, format: input.processingFormat)
-        engine.connect(speed, to: engine.mainMixerNode, format: input.processingFormat)
+        engine.attach(player)
+        var previous: AVAudioNode = player
+        for speed in speeds {
+            engine.attach(speed)
+            engine.connect(previous, to: speed, format: input.processingFormat)
+            previous = speed
+        }
+        engine.connect(previous, to: engine.mainMixerNode, format: input.processingFormat)
         try engine.enableManualRenderingMode(.offline, format: format, maximumFrameCount: 4096)
         player.scheduleSegment(input, startingFrame: 0, frameCount: AVAudioFrameCount(input.length), at: nil, completionHandler: {})
         try engine.start(); player.play()

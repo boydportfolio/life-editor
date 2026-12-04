@@ -7,7 +7,7 @@ import LifeCore
 /// evaluate in Double and can safely consume the scalar fallback.
 enum RenderClock {
     static func sourceSeconds(for clip:Clip,at time:RationalTime)->Double? {
-        guard clip.speed.isFinite,(0.25...4).contains(clip.speed) else{return nil}
+        guard clip.speed.isFinite,ClipSpeedLimits.range.contains(clip.speed) else{return nil}
         if let source=try? clip.checkedSourceTime(at:time),source.seconds.isFinite{return source.seconds}
         let seconds=clip.freezeFrame?.sourceTime.seconds ?? (clip.sourceStart.seconds+(time.seconds-clip.start.seconds)*clip.speed)
         return seconds.isFinite ? seconds:nil

@@ -29,7 +29,7 @@ import Testing
 
 @Test @MainActor func stretchRejectsCollisionLocksRelationshipsAndInvalidDurations() throws {
     let (original, clip) = stretchFixture()
-    for duration in [RationalTime.zero, .init(value: -1, timescale: 1), .init(value: 9, timescale: 1), .init(value: 1, timescale: 10)] {
+    for duration in [RationalTime.zero, .init(value: -1, timescale: 1), .init(value: 21, timescale: 1), .init(value: 1, timescale: 10)] {
         #expect(throws: SourceStretchError.self) { try SourceStretchEditing.proposal(clipID: clip.id, duration: duration, in: original) }
     }
     var collision = original
