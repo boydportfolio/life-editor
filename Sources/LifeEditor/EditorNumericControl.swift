@@ -15,12 +15,12 @@ struct EditorNumericControl:View {
     var body:some View {
         VStack(alignment:.leading,spacing:5){
             HStack(spacing:6){
-                Text(title).font(.system(size:12,weight:.semibold))
+                Text(title).font(.system(size:12,weight:.semibold)).lineLimit(2).frame(minWidth:0,maxWidth:72,alignment:.leading)
                 Spacer(minLength:3)
                 nudge("minus",-step)
                 TextField(title,text:$text).textFieldStyle(.plain).multilineTextAlignment(.center)
                     .font(.system(size:12,weight:.medium,design:.monospaced)).padding(.vertical,9)
-                    .frame(width:76).background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:9))
+                    .frame(width:72).background(.white.opacity(0.07),in:RoundedRectangle(cornerRadius:9))
                     .overlay{RoundedRectangle(cornerRadius:9).stroke(invalid ? Color.orange:Color.clear)}
                     .focused($focused).onSubmit(commit)
                     .onChange(of:focused){_,active in if !active{commit()}}
@@ -33,7 +33,7 @@ struct EditorNumericControl:View {
     }
     private func nudge(_ symbol:String,_ delta:Double)->some View {
         Button{onEditingChanged(true);value=max(range.lowerBound,min(range.upperBound,value+delta));onEditingChanged(false);sync()}label:{
-            Image(systemName:symbol).font(.system(size:11,weight:.semibold)).frame(width:28,height:32).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:8))
+            Image(systemName:symbol).font(.system(size:11,weight:.semibold)).frame(width:26,height:32).background(.white.opacity(0.06),in:RoundedRectangle(cornerRadius:8))
         }.buttonStyle(.plain).accessibilityLabel("\(symbol == "plus" ? "Increase":"Decrease") \(title)")
     }
     private func sync(){text=String(format:format,value).trimmingCharacters(in:CharacterSet(charactersIn:"0123456789+-.eE").inverted);originalText=text;invalid=false}

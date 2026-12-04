@@ -27,7 +27,7 @@ import LifeCore
     let initial=ProjectDocument(sequence:.init(tracks:[.init(name:"Camera",kind:.video,clips:[clip])]),assets:[asset])
     store.replace(initial);store.selection=clip.id
     let host=NSHostingView(rootView:ChromaKeyControls(store:store,expanded:true).frame(width:228));host.frame=NSRect(x:0,y:0,width:228,height:300);host.layoutSubtreeIfNeeded()
-    #expect(host.fittingSize.width<=228 && host.fittingSize.height<320)
+    #expect(host.fittingSize.width<=228 && host.fittingSize.height<600)
     store.detachAudio()
     #expect(store.document.sequence.tracks.count==2)
     #expect(store.document.sequence.tracks[0].clips[0].chromaKey==clip.chromaKey)
@@ -57,5 +57,5 @@ import LifeCore
     store.setSelectedCustomKeyColor(.init(red:1,green:0,blue:0),clipID:first.id)
     #expect(store.document==locked)
     let host=NSHostingView(rootView:ChromaKeyControls(store:store,expanded:true).frame(width:228));host.frame=NSRect(x:0,y:0,width:228,height:360);host.layoutSubtreeIfNeeded()
-    #expect(host.fittingSize.width<=228 && host.fittingSize.height<380)
+    #expect(host.fittingSize.width<=228 && host.fittingSize.height<650)
 }

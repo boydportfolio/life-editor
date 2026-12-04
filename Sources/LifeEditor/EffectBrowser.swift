@@ -15,7 +15,10 @@ struct EffectBrowser:View {
     private var asset:MediaAsset?{store.document.assets.first{$0.id==store.selectedClip?.assetID && $0.kind != .audio}}
     var body:some View {
         VStack(spacing:12){
-            HStack{Picker("Effects",selection:$category){if !store.selectedIsAdjustment{Text("Transitions").tag(2)};Text("Filters").tag(0);Text("Adjust").tag(1)}.pickerStyle(.segmented).labelsHidden()
+            ScrollView(.horizontal,showsIndicators:true){HStack(spacing:5){
+                ClipToolButton(title:"Filters",symbol:"camera.filters",selected:category==0){category=0}
+                ClipToolButton(title:"Adjust",symbol:"sun.max",selected:category==1){category=1}
+                if !store.selectedIsAdjustment{ClipToolButton(title:"Transitions",symbol:"square.on.square",selected:category==2){category=2}}
                 if store.selectedIsAdjustment{
                     Button{layerControls.toggle()}label:{Image(systemName:"slider.horizontal.3").frame(width:24,height:24)}.help("Layer timing and opacity").accessibilityLabel("Layer timing and opacity").popover(isPresented:$layerControls){
                         VStack(spacing:12){
@@ -29,7 +32,7 @@ struct EffectBrowser:View {
                     Toggle(isOn:$favoritesOnly){Image(systemName:favoritesOnly ? "star.fill":"star").frame(width:24,height:24)}.toggleStyle(.button).help("Show favorite filters").accessibilityLabel("Show favorite filters")
                 }
                 if category==1{Button{store.addAdjustmentLayer()}label:{Image(systemName:"plus.square.on.square").frame(width:24,height:24)}.help("Add timed adjustment layer").accessibilityLabel("Add adjustment layer")}
-            }
+            }}.frame(height:75)
             if category==2 {TransitionsBrowser(store:store)}
             else if !store.selectedAcceptsVisualEffects {Image(systemName:"photo.on.rectangle.angled").font(.largeTitle).foregroundStyle(.secondary).padding().accessibilityLabel("Select a visual clip")}
             else if category==0 {
@@ -53,7 +56,7 @@ struct EffectBrowser:View {
                     }
                 }
                 if let effect=store.selectedClip?.effects?.first(where:{$0.stableID.hasPrefix("life.filter.")}){
-                    HStack{Text("Strength");Slider(value:Binding(get:{store.selectedClip?.effects?.first(where:{$0.id==effect.id})?.strength ?? 1},set:{value in store.editSelected{clip in if let i=clip.effects?.firstIndex(where:{$0.id==effect.id}){clip.effects?[i].strength=value}}}),in:0...1,onEditingChanged:{active in if active{store.beginGesture()}else{store.endGesture()}}).accessibilityLabel("Filter strength")}
+                    HStack{Text("Strength");EditorValueSlider(value:Binding(get:{store.selectedClip?.effects?.first(where:{$0.id==effect.id})?.strength ?? 1},set:{value in store.editSelected{clip in if let i=clip.effects?.firstIndex(where:{$0.id==effect.id}){clip.effects?[i].strength=value}}}),in:0...1,onEditingChanged:{active in if active{store.beginGesture()}else{store.endGesture()}}).accessibilityLabel("Filter strength")}
                     HStack{
                         if effect.stableID == "life.filter.VHS",let asset{CamcorderDateControls(store:store,effectID:effect.id,asset:asset).id(effect.id)}
                         Toggle("Bypass",isOn:Binding(get:{!(store.selectedClip?.effects?.first(where:{$0.id==effect.id})?.isEnabled ?? true)},set:{value in store.editSelected{clip in if let i=clip.effects?.firstIndex(where:{$0.id==effect.id}){clip.effects?[i].isEnabled = !value}}})).toggleStyle(.button)
@@ -72,7 +75,7 @@ struct EffectBrowser:View {
                         ForEach(NativeEffectRegistry.adjustments){definition in
                             if let parameter=definition.parameters.first {
                                 HStack{Text(definition.name);Spacer();Text(String(format:"%.2f",value(definition.stableID,parameter))).font(.caption.monospacedDigit()).foregroundStyle(.secondary)}
-                                Slider(value:Binding(get:{value(definition.stableID,parameter)},set:{number in setAdjustment(definition.stableID,number)}),in:parameter.range,onEditingChanged:{active in if active{store.beginGesture()}else{store.endGesture()}}).accessibilityLabel(definition.name)
+                                EditorValueSlider(value:Binding(get:{value(definition.stableID,parameter)},set:{number in setAdjustment(definition.stableID,number)}),in:parameter.range,onEditingChanged:{active in if active{store.beginGesture()}else{store.endGesture()}}).accessibilityLabel(definition.name)
                             }
                         }
                         Button("Reset"){store.resetAdjustments()}.help("Reset adjustments")

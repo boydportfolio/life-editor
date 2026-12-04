@@ -38,7 +38,7 @@ import LifeCore
 
 @Test func renderClockRejectsInvalidSpeedBeforeCheckedIntegerConversion() {
     var clip=Clip(duration:.init(value:1,timescale:1))
-    for speed in [Double.nan,Double.infinity,Double.greatestFiniteMagnitude,0,4.1] {
+    for speed in [Double.nan,Double.infinity,Double.greatestFiniteMagnitude,0,16.1] {
         clip.speed=speed
         #expect(RenderClock.sourceSeconds(for:clip,at:.zero)==nil)
     }

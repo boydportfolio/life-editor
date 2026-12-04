@@ -8,19 +8,18 @@ struct DrawingControls:View {
     private var width:Binding<Double>{Binding(get:{editing ? store.selectedDrawingStroke?.width ?? store.drawingWidth:store.drawingWidth},set:{value in if editing{store.editDrawingStroke{$0.width=value}}else{store.drawingWidth=value}})}
     var body:some View {
         VStack(alignment:.leading,spacing:12){
-            Picker("Drawing tool",selection:$store.drawingMode){
-                Image(systemName:"pencil.tip").tag(1).help("Pen").accessibilityLabel("Pen")
-                Image(systemName:"highlighter").tag(2).help("Highlighter").accessibilityLabel("Highlighter")
-                Image(systemName:"eraser").tag(3).help("Erase stroke").accessibilityLabel("Erase stroke")
-                Image(systemName:"cursorarrow").tag(4).help("Edit strokes").accessibilityLabel("Edit strokes")
-            }.pickerStyle(.segmented)
-            if editing {strokeSelection;PropertyAnimationControls(store:store)}
+            LazyVGrid(columns:[GridItem(.flexible()),GridItem(.flexible())],spacing:6){
+                ForEach(Array(["Pen","Highlighter","Eraser","Edit"].enumerated()),id:\.offset){index,title in
+                    ClipToolButton(title:title,symbol:["pencil.tip","highlighter","eraser","cursorarrow"][index],selected:store.drawingMode==index+1){store.drawingMode=index+1}
+                }
+            }
+            if editing {strokeSelection}
             Group{
                 if store.drawingMode != 3 {
                     SharedColorPicker(label:"Color",color:color,store:store)
-                    HStack{Text("Opacity");Slider(value:Binding(get:{color.wrappedValue.alpha},set:{color.wrappedValue.alpha=$0}),in:0...1,onEditingChanged:gesture).accessibilityLabel("Stroke opacity");Text(color.wrappedValue.alpha,format:.percent.precision(.fractionLength(0))).font(.caption.monospacedDigit()).frame(width:34)}
+                    EditorNumericControl(title:"Stroke opacity",value:Binding(get:{color.wrappedValue.alpha},set:{color.wrappedValue.alpha=$0}),range:0...1,step:0.01,format:"%.3f",onEditingChanged:gesture)
                 }
-                HStack{Text(store.drawingMode==3 ? "Radius":"Width");Slider(value:width,in:min(0.0001,width.wrappedValue)...max(0.05,width.wrappedValue),onEditingChanged:gesture).accessibilityLabel(store.drawingMode==3 ? "Eraser radius":"Stroke width");Text(width.wrappedValue*100,format:.number.precision(.fractionLength(1))).font(.caption.monospacedDigit()).frame(width:30)}
+                EditorNumericControl(title:store.drawingMode==3 ? "Eraser radius":"Stroke width",value:width,range:0.0001...max(0.05,width.wrappedValue),step:0.001,format:"%.4f",onEditingChanged:gesture)
             }.disabled(editing && store.selectedDrawingStroke==nil)
             if editing,let stroke=store.selectedDrawingStroke {
                 Picker("Stroke",selection:Binding(get:{stroke.tool},set:{tool in store.editDrawingStroke{$0.tool=tool}})){
