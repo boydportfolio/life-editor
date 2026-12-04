@@ -445,6 +445,16 @@ struct TimelineSurface: NSViewRepresentable {
                     }
                 }
                 NSGraphicsContext.restoreGraphicsState()
+                // Keep trim affordances visible over thumbnails and automation.
+                if selected && !track.isLocked && box.width >= 44 {
+                    let handleColor=NSColor(red:0.54,green:0.82,blue:0.74,alpha:1)
+                    for edge in [box.minX+2,box.maxX-10] {
+                        let grip=NSRect(x:edge,y:box.maxY-22,width:8,height:18)
+                        handleColor.setFill();NSBezierPath(roundedRect:grip,xRadius:3,yRadius:3).fill()
+                        NSColor.black.withAlphaComponent(0.65).setFill()
+                        NSBezierPath(roundedRect:grip.insetBy(dx:3,dy:4),xRadius:1,yRadius:1).fill()
+                    }
+                }
             }
             NSColor(white:0.10,alpha:1).setFill();NSRect(x:visible.minX,y:top,width:header,height:geometry.height).fill()
             text(track.name,NSPoint(x:visible.minX+12,y:top+4),color:.labelColor)
