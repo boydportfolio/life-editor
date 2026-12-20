@@ -1,12 +1,12 @@
 # Rendered project examples
 
-The README gallery contains frames decoded from Life Editor's ProRes exports.
+This test gallery contains frames decoded from Life Editor's ProRes exports.
 The landscape example uses the LA look, a lower-third title and a rounded
 background. The portrait is the [creative checkpoint](#creative-checkpoint), with
 RGB curves, levels, selective HSL, an edited highlighter stroke and styled SRT cues.
 
 The first recipe below also produces the earlier simple portrait example as
-`social.png`. The current README portrait is `creative.png`, generated separately
+`social.png`. The styled portrait is `creative.png`, generated separately
 by the connected checkpoint fixture.
 
 These are rendered project outputs. The original rehearsal photograph is
@@ -41,7 +41,7 @@ small differences when regenerated on another Mac.
 
 ## Creative checkpoint
 
-The README portrait is `docs/images/creative.png`, extracted without retouching
+The styled portrait is `docs/images/creative.png`, extracted without retouching
 from the 720 × 1280 ProRes export at 1.75 seconds. Reproduce its complete editable
 project and output with a fresh destination:
 
