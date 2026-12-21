@@ -18,9 +18,9 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
 - Multicam sync/correction/switching/refinement with separate persistent master audio;
   saved master attenuation is shared by monitoring, export and loudness measurement.
 - Beat analysis, musical grids/metronome, audio loops/crossfades, constant retiming,
-  freeze extension and native prepared audio reverse/continuous varispeed ramps.
+  freeze extension, prepared audio/video reverse and speed ramps, and pitch-locked variable audio retiming.
 - Fades/automation, gain/pan/channels/EQ/clip limiter, mix sample peaks and integrated
-  loudness. Sample peaks are not true peaks; summed tracks can still clip.
+  loudness, oversampled true peaks and optional post-mix limiting.
 - Shared color/effects/transitions/adjustment layers; RGB curves/levels/HSL/white
   balance; transforms/crop; titles/captions/word timing, stickers/shapes/drawing.
 - Static rectangle/ellipse clip masks with inversion, feathering, inspector values
@@ -36,7 +36,7 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
   audio/video clips; source windows and the existing constant-rate automation mapping persist.
 - Audio crossfades over authored volume automation, with a separate visible loop
   fade, editable volume points and preservation through ordinary trim/split/retime.
-- Schema-21 projects with legacy migration/future-version protection, autosave and
+- Schema-22 projects with legacy migration/future-version protection, autosave and
   recovery, references/relink/portable collection and protected derived sources.
 - Searchable functional settings, custom project/export resolutions and rational
   rates, named export presets/bitrates/ranges/captions and composited PNG frames.
@@ -52,12 +52,12 @@ feature summary. [Verification](VERIFICATION.md) records actual checks and limit
 
 The [completion plan](NEXT-STEPS.md) retains the ten workstreams. In particular:
 
-- Video reverse/speed ramps; pitch-locked variable retiming; broader loop/automation
-  and source/group/multicam retiming integration.
+- Broader prepared retiming for grouped and multicam edits, animated properties and
+  source-clock effects.
 - Complete real-footage timeline pointer/keyboard acceptance and broader preview
   performance checks.
 - Broader animation/preset workflows and real speech QA.
-- Master limiting/true peaks, animated/custom masks, chroma-key edge quality,
+- Track processing, voiceover/cleanup/ducking, animated/custom masks, chroma-key edge quality,
   tracking/stabilization, camera-log/HDR LUT workflows and calibrated/HDR scopes.
 - Broad mixed/VFR/HDR/codec/long-project and corrupt/full-disk/disconnected-drive matrix.
 - Full keyboard/VoiceOver/Reduce Motion, musician/student usability, M1 16GB and
