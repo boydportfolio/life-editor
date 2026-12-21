@@ -525,7 +525,9 @@ extension RationalTime {
             prepared.append((variant,result))
         }
         try Task.checkCancellation()
-        for track in try await composition.loadTracks(withMediaType:.audio){composition.removeTrack(track)}
+        for trackID in Set(routes.map(\.trackID)) {
+            if let track=composition.track(withTrackID:trackID){composition.removeTrack(track)}
+        }
         var processed:[AudioRoute]=[]
         for (variant,result) in prepared {
             try Task.checkCancellation()

@@ -67,3 +67,9 @@ remains open. Prepared reverse/ramp decoded export, master limiting with an
 offline unused asset, timeline interactions and selected-range library export
 passed in the integrated run. A dedicated native recovery fixture also passed
 for rebuilding a missing asset shared by two trimmed clip references.
+
+The follow-up native run passed all 546 selected tests with the long drift
+fixture excluded. The optimized app passed local signature verification. In
+the running app, the rehearsal image imported into the library, placed onto
+the timeline and stayed in the library after placement was undone. The master
+limiter switch exposed editable true-peak ceiling and release settings.
