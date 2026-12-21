@@ -12,12 +12,13 @@ videos. A large viewer, layered timeline and direct editing keep the work in vie
 
 [Build and try it](#build-and-try-it) · [What's working](#whats-working) · [Progress](docs/PROGRESS.md) · [Roadmap](docs/ROADMAP.md) · [Contribute](CONTRIBUTING.md)
 
-## Rendered project examples
+## In development · Clip tools
 
-<img src="docs/images/performance.png" width="640" alt="Rendered 16:9 music project with a warm look and styled title"> <img src="docs/images/creative.png" width="202" alt="Rendered portrait project with color adjustments, an editable drawing and styled captions">
+![Life Editor’s labeled clip tools and Find tool field](docs/images/clip-tools.png)
 
-Frames from Life Editor exports: a performance title and a styled portrait edit.
-[Open and reproduce these examples](docs/gallery/README.md).
+In the development build, selecting a clip puts its tools just above the timeline.
+**Split**, **Duplicate** and **Delete** stay on the left as you scroll. Type
+`crop` or `speed` in **Find tool** to narrow the list.
 
 ## What's working
 
