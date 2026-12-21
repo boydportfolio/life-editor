@@ -225,6 +225,6 @@ private struct SpeedPreviewSurface:NSViewRepresentable {
     func updateNSView(_ view:AVPlayerView,context:Context){view.player=player}
 }
 
-private func speedAction(_ title:String,symbol:String,action:@escaping()->Void)->some View {
+@MainActor private func speedAction(_ title:String,symbol:String,action:@escaping()->Void)->some View {
     Button(action:action) {Label(title,systemImage:symbol).font(.caption.weight(.semibold)).frame(maxWidth:.infinity).padding(13).background(.white.opacity(0.08),in:RoundedRectangle(cornerRadius:12))}.buttonStyle(.plain)
 }
