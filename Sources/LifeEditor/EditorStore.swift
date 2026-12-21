@@ -731,12 +731,45 @@ final class EditorStore: ObservableObject {
         guard picker.runModal() == .OK,let url=picker.url else{return}
         do {try ProjectPackage.collect(document,to:url)}catch{self.error=Self.message(error)}
     }
+    private var recoverablePreparation:MediaAsset? {
+        ProjectPackage.missingAssets(in:document).first { asset in
+            guard let recipe=asset.derivation,
+                  let prepared=asset.preparedURL,!FileManager.default.fileExists(atPath:prepared.path),
+                  let source=document.assets.first(where:{$0.id==recipe.sourceAssetID}) else{return false}
+            return FileManager.default.fileExists(atPath:(source.preparedURL ?? source.url).path)
+        }
+    }
+    var canRegeneratePreparedMedia:Bool {
+        !busy && !terminating && placementProposal==nil && !(playing && switchArmed) && recoverablePreparation != nil
+    }
+    func regeneratePreparedMedia(){
+        guard canRegeneratePreparedMedia,let missing=recoverablePreparation,let recipe=missing.derivation,
+              let source=document.assets.first(where:{$0.id==recipe.sourceAssetID}) else{return}
+        let baseline=document,generation=projectGeneration
+        stopPlayback();busy=true;importProgress=0
+        importTask=Task {
+            defer{if generation==projectGeneration{busy=false;importTask=nil}}
+            do {
+                let prepared=try await RetimedMedia.prepare(source:source,recipe:recipe){[weak self] progress in
+                    if self?.projectGeneration==generation{self?.importProgress=progress}
+                }
+                guard let url=prepared.preparedURL else{throw DerivedMediaError.missingPreparation}
+                var installed=false
+                defer{if !installed{try? FileManager.default.removeItem(at:url)}}
+                try Task.checkCancellation()
+                guard document==baseline,generation==projectGeneration else{throw DerivedMediaError.stale}
+                let restored=try ProjectPackage.relinkingPrepared(baseline,assetID:missing.id,to:url,kind:prepared.kind,duration:prepared.duration)
+                replace(restored)
+                installed=document==restored
+            }catch is CancellationError{}catch{if generation==projectGeneration{self.error=Self.message(error)}}
+        }
+    }
     func relinkMedia(){
         let missing=ProjectPackage.missingAssets(in:document)
         guard !missing.isEmpty else{return}
         let first=missing[0]
         let picker=NSOpenPanel()
-        picker.message=first.derivation == nil ? first.url.lastPathComponent:"Locate the prepared WAV for this reverse or speed-ramp edit."
+        picker.message=first.derivation == nil ? first.url.lastPathComponent:"Locate the prepared WAV or MOV for this reverse or speed-ramp edit."
         guard picker.runModal() == .OK,let url=picker.url else{return}
         let id=first.id,projectID=document.id,baseline=document
         Task{

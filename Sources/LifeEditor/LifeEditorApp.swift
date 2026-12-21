@@ -40,6 +40,7 @@ struct LifeEditorApp: App {
                 Button("Revert to Saved",action:store.revertProject).disabled(!store.canRevert)
                 Button("Collect Media…"){store.collectMedia()}
                 Button("Relink Media…"){store.relinkMedia()}
+                Button("Regenerate Prepared Media",action:store.regeneratePreparedMedia).disabled(!store.canRegeneratePreparedMedia)
                 Divider()
                 Button("Caption"){store.addManualCaption()}
                 Button("Import SRT…"){store.importCaptions()}
