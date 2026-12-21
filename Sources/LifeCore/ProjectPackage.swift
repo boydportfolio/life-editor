@@ -41,14 +41,14 @@ public enum ProjectPackage {
         try result.validate(); return result
     }
     /// Explicit prepared-media relink after probing the selected file. Original
-    /// provenance and the recipe remain unchanged; duration must match one sample.
+    /// provenance and the recipe remain unchanged; duration must cover the recipe within one sample.
     public static func relinkingPrepared(_ document:ProjectDocument,assetID:UUID,to url:URL,
                                          kind:AssetKind,duration:RationalTime)throws->ProjectDocument {
-        guard url.isFileURL,FileManager.default.fileExists(atPath:url.path),kind == .audio,
+        guard url.isFileURL,FileManager.default.fileExists(atPath:url.path),
               let index=document.assets.firstIndex(where:{$0.id==assetID}),
-              document.assets[index].derivation != nil else{throw DerivedMediaError.missingPreparation}
+              document.assets[index].derivation != nil,kind==document.assets[index].kind else{throw DerivedMediaError.missingPreparation}
         let difference=try duration.checkedSubtracting(document.assets[index].duration)
-        guard abs(difference.seconds)<=1.0/48000 else{throw DerivedMediaError.missingPreparation}
+        guard difference >= .zero, difference.seconds<=1.0/48000 else{throw DerivedMediaError.missingPreparation}
         var result=document;result.assets[index].preparedURL=url
         try result.validate();return result
     }

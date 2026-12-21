@@ -356,7 +356,7 @@ public enum EditCommand: Sendable {
 }
 
 extension AutomationEnvelope {
-    fileprivate func retimed(by numerator: Int64, over denominator: Int64) throws -> Self {
+    func retimed(by numerator: Int64, over denominator: Int64) throws -> Self {
         var result=self
         result.evaluationOffset=try evaluationOffset.checkedScaled(by:numerator,over:denominator)
         for i in result.points.indices {

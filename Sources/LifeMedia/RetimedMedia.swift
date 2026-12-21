@@ -13,6 +13,10 @@ import LifeCore
                                progress:(@MainActor @Sendable (Double)->Void)? = nil)async throws->MediaAsset {
         try recipe.validate(source:source)
         let root=directory ?? Self.directory
+        if recipe.outputKind == .video {
+            let task=Task{@MainActor in try await VideoRetimedMedia.prepare(source:source,recipe:recipe,directory:root,progress:progress)}
+            return try await withTaskCancellationHandler{try await task.value}onCancel:{task.cancel()}
+        }
         let task=Task.detached(priority:.userInitiated){
             try Task.checkCancellation()
             let staging=root.appendingPathComponent(".retiming-"+UUID().uuidString,isDirectory:true)
@@ -25,10 +29,9 @@ import LifeCore
             do {
                 let wanted=recipe.sourceFrameCount
                 let sourceAsset=AVURLAsset(url:source.preparedURL ?? source.url)
-                let tracks=try await sourceAsset.loadTracks(withMediaType:.audio)
-                guard !tracks.isEmpty else{throw DerivedMediaError.audioOnly}
+                guard let track=try await sourceAsset.loadTracks(withMediaType:.audio).first else{throw DerivedMediaError.audioOnly}
                 let reader=try AVAssetReader(asset:sourceAsset)
-                let pcm=AVAssetReaderAudioMixOutput(audioTracks:tracks,audioSettings:[
+                let pcm=AVAssetReaderAudioMixOutput(audioTracks:[track],audioSettings:[
                     AVFormatIDKey:kAudioFormatLinearPCM,AVSampleRateKey:48000,AVNumberOfChannelsKey:2,
                     AVLinearPCMBitDepthKey:32,AVLinearPCMIsFloatKey:true,AVLinearPCMIsNonInterleaved:false])
                 guard reader.canAdd(pcm) else{throw MediaError.exportUnavailable}
@@ -50,6 +53,9 @@ import LifeCore
                 }catch{await io.cancelAndWait();throw error}
                 try await files.finishSpool(wanted:wanted)
                 let outputFrames=try recipe.operation.outputFrameCount(sourceFrames:wanted)
+                if recipe.preservesPitch == true,case .speedRamp(let start,let end)=recipe.operation {
+                    try await PitchLockedRamp.render(input:spool,output:output,sourceFrames:wanted,startRate:start,endRate:end){value in progress?(0.4+0.59*value)}
+                }else{
                 try await files.beginOutput()
                 var written:Int64=0
                 while written<outputFrames {
@@ -58,6 +64,7 @@ import LifeCore
                     try await files.render(operation:recipe.operation,from:written,count:count,sourceFrames:wanted,outputFrames:outputFrames)
                     written+=Int64(count)
                     await progress?(0.4+0.59*Double(written)/Double(outputFrames))
+                }
                 }
                 await files.close()
                 try Task.checkCancellation()

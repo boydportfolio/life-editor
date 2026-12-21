@@ -23,6 +23,9 @@ private func preparedAsset(source:MediaAsset,recipe:DerivedMediaRecipe)->MediaAs
     let next=try DerivedMediaEditing.recipe(clipID:clip.id,operation:.speedRamp(startRate:1,endRate:3),in:result)
     #expect(next.sourceAssetID==source.id && next.sourceStart==clip.sourceStart && next.sourceDuration==clip.duration)
     #expect(next.outputDuration == .init(value:1,timescale:1))
+    let shortened=try DerivedMediaEditing.replacing(clipID:clip.id,with:preparedAsset(source:source,recipe:next),in:result)
+    #expect(shortened.sequence.tracks[0].clips[0].volume.points.last?.time == .init(value:1,timescale:2))
+
     #expect(try ProjectDocument.decode(result.encoded())==result)
     let editor=ProjectEditor(document:document)
     try editor.perform(.replace(result));editor.undo();#expect(editor.document==document)
@@ -36,7 +39,7 @@ private func preparedAsset(source:MediaAsset,recipe:DerivedMediaRecipe)->MediaAs
     #expect(throws:DerivedMediaError.linked){try DerivedMediaEditing.recipe(clipID:clip.id,operation:.reverse,in:document)}
     document=original;document.sequence.tracks[0].clips[0].effects=[NativeEffectRegistry.make("life.adjust.saturation")]
     #expect(throws:DerivedMediaError.styled){try DerivedMediaEditing.recipe(clipID:clip.id,operation:.reverse,in:document)}
-    document=original;document.sequence.markers=[.init(time:.init(value:1,timescale:1),clipID:clip.id)]
+    document=original;document.sequence.markers=[.init(time:.zero,clipID:clip.id)]
     #expect(throws:DerivedMediaError.sourceMarkers){try DerivedMediaEditing.recipe(clipID:clip.id,operation:.reverse,in:document)}
     document=original;document.sequence.tracks[0].isLocked=true
     #expect(throws:DocumentError.lockedTrack){try DerivedMediaEditing.recipe(clipID:clip.id,operation:.reverse,in:document)}
@@ -73,6 +76,10 @@ private func preparedAsset(source:MediaAsset,recipe:DerivedMediaRecipe)->MediaAs
     let relinked=try ProjectPackage.relinkingPrepared(document,assetID:prepared.id,to:replacement,kind:.audio,duration:source.duration)
     #expect(relinked.assets[1].url==original && relinked.assets[1].preparedURL==replacement)
     #expect(throws:DerivedMediaError.missingPreparation){try ProjectPackage.relinkingPrepared(document,assetID:prepared.id,to:replacement,kind:.audio,duration:.init(value:2,timescale:1))}
+    let tooShort=try source.duration.checkedSubtracting(.init(value:1,timescale:48000))
+    #expect(throws:DerivedMediaError.missingPreparation){
+        try ProjectPackage.relinkingPrepared(document,assetID:prepared.id,to:replacement,kind:.audio,duration:tooShort)
+    }
     var legacy=ProjectDocument(assets:[source]);legacy.version=11
     let encoded=try JSONEncoder().encode(legacy)
     #expect(try ProjectDocument.decode(encoded).version==ProjectDocument.currentVersion)
@@ -92,4 +99,22 @@ private func preparedAsset(source:MediaAsset,recipe:DerivedMediaRecipe)->MediaAs
     #expect(result.sequence.tracks[0]==document.sequence.tracks[0])
     #expect(result.sequence.tracks[1].clips[0].assetID==derived.id && derived.kind == .audio)
     #expect(result.assets[0]==source)
+}
+
+@Test func preparedReverseMapsSourcePointAndRangeAndCanBeReedited()throws {
+    var (document,clip,source)=derivativeFixture()
+    document.sequence.markers=[
+        .init(time:.init(value:1,timescale:1),clipID:clip.id),
+        .init(time:.init(value:5,timescale:4),duration:.init(value:1,timescale:2),clipID:clip.id)
+    ]
+    let reverse=try DerivedMediaEditing.recipe(clipID:clip.id,operation:.reverse,in:document)
+    let reversed=try DerivedMediaEditing.replacing(clipID:clip.id,with:preparedAsset(source:source,recipe:reverse),in:document)
+    #expect(reversed.sequence.markers[0].time == .init(value:95999,timescale:48000))
+    #expect(reversed.sequence.markers[1].time == .init(value:5,timescale:4))
+    #expect(reversed.sequence.markers[1].duration == .init(value:1,timescale:2))
+    let forward=try DerivedMediaEditing.recipe(clipID:clip.id,operation:.speedRamp(startRate:1,endRate:1),in:reversed)
+    let restored=try DerivedMediaEditing.replacing(clipID:clip.id,with:preparedAsset(source:source,recipe:forward),in:reversed)
+    #expect(restored.sequence.markers[0].time == .zero)
+    #expect(restored.sequence.markers[1].time == .init(value:1,timescale:4))
+    #expect(restored.sequence.markers[1].duration == .init(value:1,timescale:2))
 }
