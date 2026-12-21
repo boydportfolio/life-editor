@@ -22,7 +22,9 @@ jobs:
       - run: swift --version
       - name: Tests
         timeout-minutes: 10
-        run: scripts/test.sh 2>&1 | tee test-results.log
+        run: |
+          set -o pipefail
+          scripts/test.sh 2>&1 | tee test-results.log
         env:
           LIFE_RUN_MEDIA_INTEGRATION: ${{ inputs.native_media && '1' || '0' }}
           LIFE_UI_ARTIFACTS: ${{ github.workspace }}/.build/ui-artifacts
