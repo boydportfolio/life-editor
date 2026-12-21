@@ -61,12 +61,14 @@ struct TimelineSurface: NSViewRepresentable {
     private struct AutomationDrag { var clipID:UUID;var lane:AutomationLane;var mode:AutomationDragMode;var origin:NSPoint;var envelope:AutomationEnvelope;var selectedIDs:Set<UUID>=[] }
     private var automationDrag:AutomationDrag?
     var ghost: NSRect?
+    private(set) var relatedClipGhosts:[NSRect]=[]
     var snapX: Double?
     var snapLabel: String?
     var transitionResize:(id:UUID,origin:Double,duration:Double,maximum:Double,sign:Double)?
     var filterDropTargetID:UUID?
     var dropGuide:Double?
     var libraryDropGhost:NSRect?
+    private var libraryDropFailure:(message:String,point:NSPoint)?
     var waveforms: [UUID:WaveformOverview] = [:]
     var requested: [UUID:URL] = [:]
     private var waveformTasks:[UUID:Task<Void,Never>]=[:]
@@ -339,6 +341,7 @@ struct TimelineSurface: NSViewRepresentable {
         var clip:Clip; var track:Track; var origin:NSPoint; var mode:Mode; var target:Double
         var baseline:ProjectDocument?; var selectedIDs:Set<UUID> = []
         var candidate:ProjectDocument?; var failure:String?
+        var hasMoved=false
         var targetTrackID:UUID?
     }
     init(store:EditorStore,layout:TimelineLayout? = nil) { self.store=store;self.layout=layout ?? TimelineLayout(projectID:store.timelineDocument.id); super.init(frame:.zero); setAccessibilityElement(false); setAccessibilityRole(.group); setAccessibilityLabel("Layered timeline. Select clips by clicking; use Clip panel for keyboard positioning.");registerForDraggedTypes([.string]) }
@@ -500,8 +503,12 @@ struct TimelineSurface: NSViewRepresentable {
         }
         if let ghost {
             let color = drag?.failure == nil ? NSColor.white : NSColor.systemOrange
-            color.withAlphaComponent(0.15).setFill();ghost.fill();color.setStroke();NSBezierPath(rect:ghost).stroke()
+            color.withAlphaComponent(0.15).setFill();color.setStroke()
+            for box in [ghost]+relatedClipGhosts {box.fill();NSBezierPath(rect:box).stroke()}
             if let failure=drag?.failure {text(failure,NSPoint(x:ghost.minX+4,y:max(ruler,ghost.minY-18)),color:color,size:10)}
+        }
+        if let failure=libraryDropFailure {
+            text(failure.message,failure.point,color:.systemOrange,size:10)
         }
         if let snapX { NSColor.systemOrange.setStroke();let p=NSBezierPath();p.move(to:NSPoint(x:snapX,y:0));p.line(to:NSPoint(x:snapX,y:bounds.height));p.stroke();text(snapLabel ?? "Snap",NSPoint(x:snapX+4,y:20),color:.systemOrange) }
         let xx=x(store.playhead); NSColor(red:0.7,green:0.9,blue:0.85,alpha:1).setStroke();let p=NSBezierPath();p.move(to:NSPoint(x:xx,y:0));p.line(to:NSPoint(x:xx,y:bounds.height));p.lineWidth=1.5;p.stroke()
@@ -578,7 +585,7 @@ struct TimelineSurface: NSViewRepresentable {
             let box=transitionRect(transition,center:left.end.seconds,row:row)
             if box.contains(point){
                 store.selection=left.id;store.selectedTransition=transition.id;store.panel = .effects
-                if !track.isLocked,abs(point.x-box.minX)<8 || abs(point.x-box.maxX)<8,
+                if !track.isLocked,(abs(point.x-box.minX)<8 || abs(point.x-box.maxX)<8),
                    let maximum=try? TransitionResolver.availableDuration(leftClipID:transition.leftClipID,rightClipID:transition.rightClipID,in:store.timelineDocument,excluding:transition.id){
                     transitionResize=(transition.id,Double(point.x),transition.duration.seconds,maximum.seconds,point.x<box.midX ? -1.0:1.0);store.beginGesture()
                 }
@@ -600,7 +607,10 @@ struct TimelineSurface: NSViewRepresentable {
             if !track.isLocked,store.selectedAutomationPointIDs.contains(keyframe.id) { automationDrag=AutomationDrag(clipID:clip.id,lane:automationLane,mode:.point(keyframe.id),origin:point,envelope:envelope,selectedIDs:Set(store.selectedVisibleAutomationPoints.map(\.id)));store.beginGesture() }
             needsDisplay=true;return
         }
-        if event.modifierFlags.contains(.shift){store.toggleSelection(clip.id)}else if !store.selectedIDs.contains(clip.id){store.selectedIDs=[clip.id];store.selection=clip.id}else{store.selection=clip.id}
+        if event.modifierFlags.contains(.shift){
+            store.toggleSelection(clip.id)
+            if !store.selectedIDs.contains(clip.id){needsDisplay=true;return}
+        }else if !store.selectedIDs.contains(clip.id){store.selectedIDs=[clip.id];store.selection=clip.id}else{store.selection=clip.id}
         if event.clickCount==2 { store.panel=clip.title == nil ? .clip : .title;return }
         let local=min(clip.duration.seconds,max(0,(point.x-header)/store.pixelsPerSecond-clip.start.seconds))
         let lineY=automationY(envelope.value(at:store.time(local,audio:true)),box:box,lane:automationLane)
@@ -617,7 +627,7 @@ struct TimelineSurface: NSViewRepresentable {
             automationDrag=AutomationDrag(clipID:clip.id,lane:automationLane,mode:fadeIn ? .fadeIn:(fadeOut ? .fadeOut:.base),origin:point,envelope:envelope);store.beginGesture();needsDisplay=true;return
         }
         store.selectedAutomationPoint=nil
-        let mode:Mode = point.x<box.minX+12 ? .left : point.x>box.maxX-12 ? .right : .move
+        let mode=Self.clipDragMode(at:point.x,in:box)
         drag=Drag(clip:clip,track:track,origin:point,mode:mode,target:mode == .right ? clip.end.seconds : clip.start.seconds,
                   baseline:store.document,selectedIDs:store.selectedIDs)
         needsDisplay=true
@@ -673,15 +683,29 @@ struct TimelineSurface: NSViewRepresentable {
             let duration=max(minimum,min(resize.maximum,resize.duration+(point.x-resize.origin)/store.pixelsPerSecond*2*resize.sign))
             store.apply(.setTransitionDuration(id:resize.id,duration:store.time(duration)));return
         }
-        guard var drag else{return};let point=convert(event.locationInWindow,from:nil)
+        let point=convert(event.locationInWindow,from:nil)
+        previewClipDrag(at:point,bypassSnap:event.modifierFlags.contains(.option))
+    }
+    static func clipDragMode(at x:Double,in box:NSRect)->Mode {
+        let edgeWidth=min(12,box.width/4)
+        if x<box.minX+edgeWidth{return .left}
+        if x>box.maxX-edgeWidth{return .right}
+        return .move
+    }
+    func previewClipDrag(at point:NSPoint,bypassSnap:Bool) {
+        guard var drag else{return}
+        let destination=trackRow(at:point.y).map{tracks[$0].id} ?? drag.track.id
+        let changesTrack=drag.mode == .move && destination != drag.track.id
+        guard drag.hasMoved || abs(point.x-drag.origin.x)>=3 || changesTrack else{return}
+        drag.hasMoved=true
         let delta=(point.x-drag.origin.x)/store.pixelsPerSecond
         var target=max(0,(drag.mode == .right ? drag.clip.end.seconds : drag.clip.start.seconds)+delta)
         snapX=nil;snapLabel=nil
-        if store.snapping && !event.modifierFlags.contains(.option) && drag.mode != .fadeIn && drag.mode != .fadeOut {
+        if store.snapping && !bypassSnap && drag.mode != .fadeIn && drag.mode != .fadeOut {
             if let snap=snappedTime(target,excluding:snapExclusions(for:drag)) { target=snap.time;snapX=x(target);snapLabel=snap.label }
         }
         drag.target=target
-        if drag.mode == .move {drag.targetTrackID=trackRow(at:point.y).map{tracks[$0].id} ?? drag.track.id}
+        if drag.mode == .move {drag.targetTrackID=destination}
         do {drag.candidate=try proposeClipDrag(drag);drag.failure=nil}
         catch {drag.candidate=nil;drag.failure=EditorStore.message(error)}
         store.trimFramePreview=nil
@@ -692,7 +716,21 @@ struct TimelineSurface: NSViewRepresentable {
             if let source=try? clip.checkedSourceTime(at:stamp){store.trimFramePreview = .init(asset:asset,sourceTime:source,incoming:drag.mode == .left)}
         }
         self.drag=drag
-        if let row=tracks.firstIndex(where:{$0.id == (drag.targetTrackID ?? drag.track.id)}) {
+        ghost=nil;relatedClipGhosts=[]
+        if let candidate=drag.candidate {
+            let prior=Dictionary(uniqueKeysWithValues:(drag.baseline ?? store.document).sequence.tracks.flatMap(\.clips).map{($0.id,$0)})
+            for (row,track) in tracks.enumerated() {
+                guard let updated=candidate.sequence.tracks.first(where:{$0.id==track.id}) else{continue}
+                for clip in updated.clips {
+                    if clip.id==drag.clip.id {
+                        ghost=rect(clip,row:row)
+                        if snapX != nil {snapX=x(drag.mode == .right ? clip.end.seconds:clip.start.seconds)}
+                    }else if let before=prior[clip.id],before.start != clip.start || before.duration != clip.duration {
+                        relatedClipGhosts.append(rect(clip,row:row))
+                    }
+                }
+            }
+        }else if let row=tracks.firstIndex(where:{$0.id == (drag.targetTrackID ?? drag.track.id)}) {
             var box=rect(drag.clip,row:row)
             switch drag.mode {case .move:box.origin.x=x(target);case .left:box.origin.x=x(target);box.size.width=max(1,x(drag.clip.end.seconds)-box.minX);case .right:box.size.width=max(1,x(target)-box.minX);case .fadeIn,.fadeOut:break}
             ghost=box
@@ -701,7 +739,7 @@ struct TimelineSurface: NSViewRepresentable {
     }
     override func mouseUp(with event:NSEvent) {
         store.trimFramePreview=nil
-        guard store.placementProposal == nil else{cutDrag=nil;drag=nil;automationDrag=nil;transitionResize=nil;resizingTrack=nil;ghost=nil;snapX=nil;snapLabel=nil;return}
+        guard store.placementProposal == nil else{cutDrag=nil;drag=nil;automationDrag=nil;transitionResize=nil;resizingTrack=nil;ghost=nil;relatedClipGhosts=[];snapX=nil;snapLabel=nil;needsDisplay=true;return}
         if let gesture=cutDrag {
             guard showsDecisionLanes else{cutDrag=nil;snapX=nil;snapLabel=nil;needsDisplay=true;return}
             cutDrag=nil;snapX=nil;snapLabel=nil
@@ -711,8 +749,8 @@ struct TimelineSurface: NSViewRepresentable {
         if resizingTrack != nil {resizingTrack=nil;NSCursor.arrow.set();return}
         if automationDrag != nil { automationDrag=nil;snapX=nil;snapLabel=nil;store.endGesture();needsDisplay=true;return }
         if transitionResize != nil {transitionResize=nil;store.endGesture();return}
-        defer{drag=nil;ghost=nil;snapX=nil;snapLabel=nil;needsDisplay=true}
-        guard let drag else{return}
+        defer{drag=nil;ghost=nil;relatedClipGhosts=[];snapX=nil;snapLabel=nil;needsDisplay=true}
+        guard let drag,drag.hasMoved else{return}
         guard drag.mode != .fadeIn,drag.mode != .fadeOut else{return}
         do {
             let candidate=try proposeClipDrag(drag)
@@ -840,7 +878,7 @@ struct TimelineSurface: NSViewRepresentable {
     }
     private func snapExclusions(for drag:Drag)->Set<UUID> {
         let clips=store.timelineDocument.sequence.tracks.flatMap(\.clips)
-        var ids=drag.mode == .move ? store.selectedIDs.union([drag.clip.id]):[drag.clip.id]
+        var ids=drag.mode == .move ? drag.selectedIDs.union([drag.clip.id]):[drag.clip.id]
         while true {
             let members=clips.filter { ids.contains($0.id) }, links=Set(members.compactMap(\.linkID)),groups=Set(members.compactMap(\.groupID)), prior=ids
             for clip in clips where clip.linkID.map(links.contains) == true || (drag.mode == .move && clip.groupID.map(groups.contains) == true) { ids.insert(clip.id) }
@@ -889,12 +927,18 @@ struct TimelineSurface: NSViewRepresentable {
         return store.dropLibraryMedia(payload,at:target.time,trackID:target.trackID)
     }
     override func draggingUpdated(_ sender:any NSDraggingInfo)->NSDragOperation {
-        filterDropTargetID=nil;dropGuide=nil;libraryDropGhost=nil
+        filterDropTargetID=nil;dropGuide=nil;libraryDropGhost=nil;libraryDropFailure=nil
         if let raw=sender.draggingPasteboard.string(forType:.string),raw.hasPrefix(MediaLibraryDrag.prefix) {
-            if let target=try? libraryDropTarget(raw,at:convert(sender.draggingLocation,from:nil)) {
-                libraryDropGhost=target.rect;dropGuide=x(target.time.seconds);needsDisplay=true;return .copy
+            let point=convert(sender.draggingLocation,from:nil)
+            do {
+                let target=try libraryDropTarget(raw,at:point)
+                libraryDropGhost=target.rect;dropGuide=target.rect.minX;needsDisplay=true;return .copy
+            }catch {
+                if point.x>=visibleRect.minX+header,point.y>=ruler+decisionHeight {
+                    libraryDropFailure=(EditorStore.message(error),NSPoint(x:visibleRect.minX+header+8,y:max(ruler,point.y-24)))
+                }
+                needsDisplay=true;return []
             }
-            needsDisplay=true;return []
         }
         if let raw=sender.draggingPasteboard.string(forType:.string),let id=filterDropTarget(raw,at:convert(sender.draggingLocation,from:nil)){
             filterDropTargetID=id;needsDisplay=true;return .copy
@@ -902,9 +946,9 @@ struct TimelineSurface: NSViewRepresentable {
         if let pair=dropPair(sender){dropGuide=x(pair.0.end.seconds);needsDisplay=true;return .copy}
         needsDisplay=true;return []
     }
-    override func draggingExited(_ sender:(any NSDraggingInfo)?){filterDropTargetID=nil;dropGuide=nil;libraryDropGhost=nil;needsDisplay=true}
+    override func draggingExited(_ sender:(any NSDraggingInfo)?){filterDropTargetID=nil;dropGuide=nil;libraryDropGhost=nil;libraryDropFailure=nil;needsDisplay=true}
     override func performDragOperation(_ sender:any NSDraggingInfo)->Bool {
-        defer{filterDropTargetID=nil;dropGuide=nil;libraryDropGhost=nil;needsDisplay=true}
+        defer{filterDropTargetID=nil;dropGuide=nil;libraryDropGhost=nil;libraryDropFailure=nil;needsDisplay=true}
         if let raw=sender.draggingPasteboard.string(forType:.string),raw.hasPrefix(MediaLibraryDrag.prefix) {
             return performLibraryDrop(raw,at:convert(sender.draggingLocation,from:nil))
         }
@@ -913,7 +957,7 @@ struct TimelineSurface: NSViewRepresentable {
         let prior=store.document;store.applyTransition(kind,left:pair.0.id,right:pair.1.id);return prior != store.document
     }
     override func keyDown(with event:NSEvent) {
-        if event.keyCode==53,drag != nil {drag=nil;ghost=nil;snapX=nil;snapLabel=nil;store.trimFramePreview=nil;needsDisplay=true;return}
+        if event.keyCode==53,drag != nil {drag=nil;ghost=nil;relatedClipGhosts=[];snapX=nil;snapLabel=nil;store.trimFramePreview=nil;needsDisplay=true;return}
         if event.keyCode==53,cutDrag != nil {cutDrag=nil;snapX=nil;snapLabel=nil;needsDisplay=true;return}
 
         if store.placementProposal != nil {if event.keyCode==123{store.step(-1)}else if event.keyCode==124{store.step(1)};return}
