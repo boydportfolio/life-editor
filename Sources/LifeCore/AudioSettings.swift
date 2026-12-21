@@ -21,5 +21,6 @@ public struct AudioSettings: Codable, Equatable, Sendable {
 /// loudnessLUFS must remain nil unless measured by a genuine BS.1770 loudness implementation.
 public struct AudioMeasurement: Equatable, Sendable {
     public var peakDBFS: Double; public var rmsDBFS: Double; public var loudnessLUFS: Double?; public var sampleCount: Int64
-    public init(peakDBFS: Double, rmsDBFS: Double, loudnessLUFS: Double? = nil, sampleCount: Int64) { self.peakDBFS=peakDBFS; self.rmsDBFS=rmsDBFS; self.loudnessLUFS=loudnessLUFS; self.sampleCount=sampleCount }
+    public var truePeakDBTP: Double?
+    public init(peakDBFS: Double, rmsDBFS: Double, loudnessLUFS: Double? = nil, sampleCount: Int64, truePeakDBTP: Double? = nil) { self.peakDBFS=peakDBFS; self.rmsDBFS=rmsDBFS; self.loudnessLUFS=loudnessLUFS; self.sampleCount=sampleCount; self.truePeakDBTP=truePeakDBTP }
 }

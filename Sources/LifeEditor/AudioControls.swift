@@ -15,6 +15,7 @@ struct AudioControls:View {
     var body:some View {
         VStack(alignment:.leading,spacing:12){
             MasterAudioControls(store:store)
+            MasterLimiterControls(store:store)
             HStack{
                 if store.measuringAudio{ProgressView().controlSize(.small);Button("Cancel",action:store.cancelAudioMeasurement)}
                 else{Button("Measure",action:store.measureAudio).help("Measure sequence audio")}
@@ -22,6 +23,7 @@ struct AudioControls:View {
                 if let value=store.audioMeasurement {Text(value.peakDBFS.isFinite ? String(format:"%.1f dBFS",value.peakDBFS):"−∞ dBFS").foregroundStyle(value.peakDBFS>=0 ? .red:.secondary).monospacedDigit().accessibilityLabel("Sequence sample peak")}
             }
             if let value=store.audioMeasurement,let loudness=value.loudnessLUFS {Text(loudness.isFinite ? String(format:"%.1f LUFS",loudness):"−∞ LUFS").monospacedDigit().accessibilityLabel("Integrated loudness")}
+            if let peak=store.audioMeasurement?.truePeakDBTP {Text(peak.isFinite ? String(format:"%.1f dBTP",peak):"−∞ dBTP").monospacedDigit().foregroundStyle(peak>=0 ? .red:.secondary).accessibilityLabel("Sequence oversampled true peak")}
             HStack{
                 Text("Mix").help("Mixed project sample peaks, before device volume")
                 Spacer()
@@ -45,7 +47,7 @@ struct AudioControls:View {
                 control("Low · dB",\.eqLowDB,-18...18)
                 control("Mid · dB",\.eqMidDB,-18...18)
                 control("High · dB",\.eqHighDB,-18...18)
-                Toggle("Limiter",isOn:Binding(get:{store.selectedClip?.audio?.limiterEnabled ?? false},set:{value in store.editAudio{$0.limiterEnabled=value}}))
+                Toggle("Clip limiter",isOn:Binding(get:{store.selectedClip?.audio?.limiterEnabled ?? false},set:{value in store.editAudio{$0.limiterEnabled=value}}))
                 if store.selectedClip?.audio?.limiterEnabled == true{control("Ceiling · dBFS",\.limiterCeilingDB,-12...0)}
                 Button("Reset Audio"){store.editSelected{$0.audio=nil}}
             }
@@ -82,7 +84,7 @@ private struct MasterAudioControls:View {
                 Button{showLoudness=true}label:{Image(systemName:"waveform.path").frame(width:26,height:26)}
                     .buttonStyle(.plain).help("Match master loudness").accessibilityLabel("Match master loudness")
                 Button{store.setMasterGain(0)}label:{Image(systemName:"arrow.counterclockwise").frame(width:26,height:26)}
-                    .buttonStyle(.plain).help("Reset master output to unity").accessibilityLabel("Reset master output")
+                    .buttonStyle(.plain).help("Reset master gain to unity").accessibilityLabel("Reset master gain")
             }
             Slider(value:Binding(get:{store.masterGainDB},set:{store.setMasterGain($0)}),in:MasterAudio.gainRange,onEditingChanged:{active in if active{store.beginGesture()}else{store.endGesture()}})
                 .accessibilityLabel("Master output attenuation")
@@ -96,21 +98,22 @@ private struct MasterAudioControls:View {
         VStack(alignment:.leading,spacing:12){
             HStack{Text("Master Loudness").font(.headline);Spacer();Button{showLoudness=false;cancel()}label:{Image(systemName:"xmark")}.buttonStyle(.plain).accessibilityLabel("Close master loudness")}
             HStack{Text("Target");Spacer();Picker("Loudness target",selection:$target){ForEach([-9.0,-14,-16,-18,-20,-23,-24],id:\.self){Text("\(Int($0)) LUFS").tag($0)}}.labelsHidden().frame(width:130)}
-            Toggle("Preserve sample-peak headroom",isOn:$preserveHeadroom)
-            if preserveHeadroom {HStack{Text("Ceiling");Spacer();Picker("Sample-peak ceiling",selection:$peakCeiling){ForEach([-0.1,-1.0,-2,-3,-6],id:\.self){Text(String(format:"%.1f dBFS",$0)).tag($0)}}.labelsHidden().frame(width:130)}}
-            Text("Saved master attenuation · −60 to 0 dB. No boost above unity or true-peak limiting.").font(.caption).foregroundStyle(.secondary)
+            Toggle("Preserve true-peak headroom",isOn:$preserveHeadroom)
+            if preserveHeadroom {HStack{Text("Ceiling");Spacer();Picker("True-peak ceiling",selection:$peakCeiling){ForEach([-0.1,-1.0,-2,-3,-6],id:\.self){Text(String(format:"%.1f dBTP",$0)).tag($0)}}.labelsHidden().frame(width:130)}}
+            Text("Saved attenuation · −60 to 0 dB. Four-times oversampled peak estimate; encoded files may peak differently.").font(.caption).foregroundStyle(.secondary)
             if measuring {ProgressView(value:progress);Button("Cancel",action:cancel)}
             else if let suggestion {
                 LabeledContent("Master"){Text(String(format:"%.1f dB",suggestion.resultingGainDB)).monospacedDigit()}
-                LabeledContent("Expected loudness"){Text(String(format:"%.1f LUFS",suggestion.expectedLUFS)).monospacedDigit()}
+                LabeledContent(store.document.sequence.settings.masterLimiter?.isEnabled == true ? "Verified loudness":"Expected loudness"){Text(String(format:"%.1f LUFS",suggestion.expectedLUFS)).monospacedDigit()}
                 LabeledContent("Expected sample peak"){Text(String(format:"%.1f dBFS",suggestion.expectedPeakDBFS)).monospacedDigit().foregroundStyle(suggestion.expectedPeakDBFS>=0 ? .red:.primary)}
+                if let peak=suggestion.expectedTruePeakDBTP {LabeledContent("Expected true peak"){Text(String(format:"%.1f dBTP",peak)).monospacedDigit()}}
                 if suggestion.limitedByGainRange {Text("Target exceeds the available master gain range.").font(.caption).foregroundStyle(.secondary)}
-                if suggestion.limitedByPeak {Text("Sample-peak headroom limits the loudness change.").font(.caption).foregroundStyle(.secondary)}
-                if let ceiling=suggestion.peakCeilingDBFS,suggestion.expectedPeakDBFS>ceiling+0.001 {Text("The sample-peak ceiling cannot be reached within the available attenuation.").font(.caption).foregroundStyle(.orange)}
+                if suggestion.limitedByPeak {Text("Peak headroom limits the loudness change.").font(.caption).foregroundStyle(.secondary)}
+                if suggestion.exceedsPeakCeiling {Text("This gain exceeds the requested true-peak ceiling.").font(.caption).foregroundStyle(.orange)}
                 HStack{Button("Measure Again",action:measure);Spacer();Button("Apply"){
                     guard let baseline else{return}
                     if store.applyMasterLoudness(suggestion,baseline:baseline){self.suggestion=nil;self.baseline=nil;showLoudness=false}
-                }.disabled(!editable || baseline != store.document)}
+                }.disabled(!editable || baseline != store.document || suggestion.exceedsPeakCeiling)}
             }else{Button("Measure Mix",action:measure).disabled(!editable || store.document.sequence.duration == .zero)}
             if let message{Text(message).font(.caption).foregroundStyle(.secondary)}
         }.padding(16).frame(width:340)
@@ -127,10 +130,21 @@ private struct MasterAudioControls:View {
         job=Task{@MainActor in
             defer{if !Task.isCancelled{measuring=false;job=nil}}
             do {
-                let measurement=try await store.media.measure(snapshot,progress:{progress=$0})
+                let verifiesLimiter=snapshot.document.sequence.settings.masterLimiter?.isEnabled == true
+                var linearDocument=snapshot.document
+                linearDocument.sequence.settings.masterLimiter=nil
+                let measurement=try await store.media.measure(ProjectSnapshot(document:linearDocument),
+                                                              progress:{progress=$0*(verifiesLimiter ? 0.5:1)})
                 try Task.checkCancellation()
                 guard store.document==snapshot.document else{throw MasterAudioError.stale}
-                let result=try MasterAudio.loudnessSuggestion(measurement:measurement,currentGainDB:MasterAudio.gainDB(in:snapshot.document.sequence.settings),targetLUFS:requestedTarget,preserveHeadroom:requestedHeadroom,peakCeilingDBFS:requestedCeiling)
+                var result=try MasterAudio.loudnessSuggestion(measurement:measurement,currentGainDB:MasterAudio.gainDB(in:snapshot.document.sequence.settings),targetLUFS:requestedTarget,preserveHeadroom:requestedHeadroom,peakCeilingDBFS:requestedCeiling)
+                if verifiesLimiter {
+                    let candidate=try MasterAudio.settingGain(result.resultingGainDB,in:snapshot.document)
+                    let verified=try await store.media.measure(ProjectSnapshot(document:candidate),progress:{progress=0.5+0.5*$0})
+                    try Task.checkCancellation()
+                    guard store.document==snapshot.document else{throw MasterAudioError.stale}
+                    result=try result.verified(using:verified)
+                }
                 baseline=snapshot.document;suggestion=result
             }catch is CancellationError{}catch{message=error.localizedDescription}
         }

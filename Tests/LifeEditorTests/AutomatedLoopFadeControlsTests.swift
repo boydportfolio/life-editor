@@ -33,7 +33,7 @@ import LifeCore
     #expect(source.copySelection(to:board))
     let data=try #require(board.data(forType:EditorStore.clipClipboardType))
     var json=try #require(JSONSerialization.jsonObject(with:data) as? [String:Any])
-    #expect(json["projectVersion"] as? Int==18)
+    #expect(json["projectVersion"] as? Int==ProjectDocument.currentVersion)
     let target=EditorStore(),baseline=target.document
     json["projectVersion"]=ProjectDocument.currentVersion+1
     board.setData(try JSONSerialization.data(withJSONObject:json),forType:EditorStore.clipClipboardType)

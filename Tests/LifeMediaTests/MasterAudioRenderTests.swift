@@ -63,5 +63,26 @@ func masterAttenuationPreservesSummedPCMPreviewMeterExportAndLoudness()async thr
     pipeline.auditionAudio(assetID:nil,on:auditionItem)
     let restored=try await PlaybackAudioMeter.read(PlaybackMeterSource(item:auditionItem),at:.init(value:1,timescale:2))
     #expect(abs(restored.frame.leftDBFS-stored.frame.leftDBFS)<0.02)
+    var limited=original
+    limited.assets.append(.init(url:root.appendingPathComponent("offline.wav"),kind:.audio,duration:asset.duration))
+    limited.sequence.settings.masterLimiter = .init(isEnabled:true,ceilingDBTP:-3)
+    let limitedSnapshot=ProjectSnapshot(document:limited)
+    let limitedMeasured=try await pipeline.measure(limitedSnapshot)
+    let limitedTruePeak=try #require(limitedMeasured.truePeakDBTP)
+    #expect(abs(limitedTruePeak+3)<0.03)
+    let limitedItem=try await pipeline.prepare(limitedSnapshot).playerItem
+    let limitedLive=try await PlaybackAudioMeter.read(PlaybackMeterSource(item:limitedItem),at:.init(value:1,timescale:2))
+    #expect(abs(limitedLive.frame.leftDBFS-limitedMeasured.peakDBFS)<0.03)
+    let limitedOutput=root.appendingPathComponent("limited.wav")
+    try await pipeline.export(limitedSnapshot,to:limitedOutput,options:.init(format:.wav))
+    let limitedFile=try AVAudioFile(forReading:limitedOutput)
+    let limitedSamples=try #require(AVAudioPCMBuffer(pcmFormat:limitedFile.processingFormat,frameCapacity:48000))
+    try limitedFile.read(into:limitedSamples)
+    #expect(limitedFile.length==48000)
+    var limitedDetector=TruePeakDetector()
+    for frame in 0..<Int(limitedSamples.frameLength) {
+        limitedDetector.sample(Double(limitedSamples.floatChannelData![0][frame]))
+    }
+    #expect(abs(20*log10(limitedDetector.finishedPeak)-limitedTruePeak)<0.03)
     #expect(try Data(contentsOf:url)==bytes)
 }

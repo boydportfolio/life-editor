@@ -80,11 +80,12 @@ enum AudioScan {
 
 /// Stereo BS.1770 K weighting at exactly 48kHz, with 400ms blocks/100ms hops,
 /// -70LUFS absolute and -10LU relative gating. This measures integrated sample
-/// loudness; sample peaks are not labeled as oversampled true peaks.
+/// loudness, sample peaks and a separate four-times oversampled true-peak estimate.
 struct AudioAccumulator {
     private let bucketSize: Int
     private(set) var count: Int64 = 0
     private var sumSquares = 0.0, peak = 0.0
+    private var trueLeft = TruePeakDetector(), trueRight = TruePeakDetector()
     private var meterLeft = 0.0, meterRight = 0.0
     private var meters: [AudioMeterFrame] = []
     private var leftShelf = Biquad(b0: 1.53512485958697, b1: -2.69169618940638, b2: 1.19839281085285, a1: -1.69065929318241, a2: 0.73248077421585)
@@ -98,6 +99,7 @@ struct AudioAccumulator {
     mutating func sample(_ left: Double, _ right: Double) {
         sumSquares += left * left + right * right
         peak = max(peak, abs(left), abs(right))
+        trueLeft.sample(left); trueRight.sample(right)
         meterLeft = max(meterLeft, abs(left)); meterRight = max(meterRight, abs(right))
         let l = leftRLB.sample(leftShelf.sample(left)), r = rightRLB.sample(rightShelf.sample(right))
         hopEnergy += l*l + r*r
@@ -127,7 +129,8 @@ struct AudioAccumulator {
             loudness = Self.loudness(gated.reduce(0, +) / Double(gated.count))
         }
         return .init(measurement: .init(peakDBFS: Self.db(peak), rmsDBFS: Self.db(sqrt(sumSquares / Double(max(1, count) * 2))),
-                                       loudnessLUFS: loudness, sampleCount: count), meters: meters)
+                                       loudnessLUFS: loudness, sampleCount: count,
+                                       truePeakDBTP: Self.db(max(trueLeft.finishedPeak, trueRight.finishedPeak))), meters: meters)
     }
     static func db(_ amplitude: Double) -> Double { amplitude > 0 ? 20 * log10(amplitude) : -.infinity }
     static func loudness(_ energy: Double) -> Double { energy > 0 ? -0.691 + 10 * log10(energy) : -.infinity }

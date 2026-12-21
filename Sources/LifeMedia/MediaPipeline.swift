@@ -129,6 +129,7 @@ extension RationalTime {
             }
         }
         let plan = try await compile(snapshot, proxies: proxies,allowAudition:true)
+        defer{withExtendedLifetime(plan.cacheLease){}}
         let item = AVPlayerItem(asset: plan.composition)
         item.videoComposition = plan.video
         item.audioMix = plan.audio
@@ -158,6 +159,7 @@ extension RationalTime {
         let key = SHA256.hash(data: identity).map { String(format: "%02x", $0) }.joined()
         if let cached = await AudioMeasurementCache.shared.get(key) { progress?(1); return cached }
         let compiled = try await compile(snapshot)
+        defer{withExtendedLifetime(compiled.cacheLease){}}
         let lease = CacheLease(compiled.cacheURLs)
         defer { withExtendedLifetime(lease) {} }
         let plan = ExportRenderPlan(composition: compiled.composition, video: compiled.video, audio: compiled.audio)
@@ -228,6 +230,13 @@ extension RationalTime {
 
     private struct AudioRoute {
         let trackID:CMPersistentTrackID; let assetID:UUID; let clip:Clip; let envelope:AutomationEnvelope; let group:MulticamGroup?; let candidate:Bool
+        let processedMaster:Bool
+        let variantID:UUID?
+        init(trackID:CMPersistentTrackID,assetID:UUID,clip:Clip,envelope:AutomationEnvelope,group:MulticamGroup?,candidate:Bool,
+             processedMaster:Bool=false,variantID:UUID?=nil) {
+            self.trackID=trackID;self.assetID=assetID;self.clip=clip;self.envelope=envelope;self.group=group;self.candidate=candidate
+            self.processedMaster=processedMaster;self.variantID=variantID
+        }
     }
     private final class AudioRoutingPlan:NSObject {
         let routes:[AudioRoute]
@@ -236,16 +245,23 @@ extension RationalTime {
     }
     private static func audioMix(routes:[AudioRoute],masterGainDB:Double,override:UUID? = nil)->AVMutableAudioMix {
         let mix=AVMutableAudioMix()
+        // An unavailable/explicitly silent camera mutes only multicam sound;
+        // unrelated music remains present in the prepared silence variant.
+        let processedOverride:UUID?
+        if let override,routes.contains(where:{$0.processedMaster && $0.variantID==override}) {processedOverride=override}
+        else if override != nil,routes.contains(where:{$0.processedMaster && $0.variantID==MulticamSwitching.silenceAudioID}) {processedOverride=MulticamSwitching.silenceAudioID}
+        else{processedOverride=nil}
         mix.inputParameters=routes.map {route in
             let input=AVMutableAudioMixInputParameters();input.trackID=route.trackID
             input.audioTimePitchAlgorithm=route.clip.preservesPitch ? .spectral:.varispeed
             let enabled:Bool
-            if route.group == nil {enabled=true}
+            if route.processedMaster {enabled=route.variantID==processedOverride}
+            else if route.group == nil {enabled=true}
             else if let override {enabled=route.candidate && route.assetID==override}
             else {enabled = !route.candidate}
             if enabled {
                 var envelope=route.envelope
-                envelope.baseValue*=pow(10,masterGainDB/20)
+                if !route.processedMaster{envelope.baseValue*=pow(10,masterGainDB/20)}
                 applyEnvelope(envelope,to:input,start:route.clip.start,duration:route.clip.duration)
             }
             else {input.setVolume(0,at:.zero)}
@@ -265,6 +281,7 @@ extension RationalTime {
         try options.validate()
         let document = options.applying(to:snapshot.document)
         let compiled = try await compile(.init(document: document))
+        defer{withExtendedLifetime(compiled.cacheLease){}}
         let lease = CacheLease(compiled.cacheURLs)
         defer { withExtendedLifetime(lease) {} }
         _ = try? CacheStorage().cleanup(protectedURLs: Set(document.assets.flatMap { [$0.url, $0.preparedURL].compactMap { $0 } }))
@@ -466,8 +483,63 @@ extension RationalTime {
         video.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
         video.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         video.instructions = [RenderInstruction(timeRange: CMTimeRange(start: .zero, duration: end), layers: layers, transitions: transitions)]
+        if let limiter=settings.masterLimiter,limiter.isEnabled,!audioRoutes.isEmpty {
+            let processed=try await masterRouting(snapshot:snapshot,composition:composition,routes:audioRoutes,
+                                                  limiter:limiter,end:end,allowAudition:allowAudition)
+            audioRoutes=processed.routes;cacheURLs.formUnion(processed.urls);leases.append(contentsOf:processed.leases)
+        }
         let audio = Self.audioMix(routes:audioRoutes,masterGainDB:MasterAudio.gainDB(in:settings))
         return Compilation(composition: composition, video: video, audio: audio, cacheURLs: cacheURLs, cacheLease: CacheLease(cacheURLs),audioRoutes:audioRoutes)
+    }
+
+    private struct MasterRouting {
+        let routes:[AudioRoute]
+        let urls:Set<URL>
+        let leases:[CacheLease]
+    }
+    /// Freeze the complete raw mix before adding or removing any tracks. Every
+    /// monitoring variant passes through the same post-sum processing kernel.
+    private func masterRouting(snapshot:ProjectSnapshot,composition:AVMutableComposition,routes:[AudioRoute],
+                               limiter:MasterLimiterSettings,end:CMTime,allowAudition:Bool)async throws->MasterRouting {
+        guard let raw=composition.copy() as? AVComposition else{throw MediaError.exportUnavailable}
+        let duration=RationalTime(value:end.value,timescale:Int64(end.timescale))
+        var identity=try snapshot.document.encoded()
+        identity.append(Data("|master-routes-v1|".utf8))
+        let routedAssetIDs=Set(routes.map(\.assetID))
+        for asset in snapshot.document.assets where routedAssetIDs.contains(asset.id) {
+            let url=asset.preparedURL ?? asset.url
+            let metadata=try url.resourceValues(forKeys:[.fileSizeKey,.contentModificationDateKey])
+            identity.append(Data("\(url.path)|\(metadata.fileSize ?? 0)|\(metadata.contentModificationDate?.timeIntervalSince1970 ?? 0)|".utf8))
+        }
+        var variants:[UUID?]=[nil]
+        if allowAudition,routes.contains(where:{$0.group != nil}) {
+            let candidates=Set(routes.filter(\.candidate).map(\.assetID)).union([MulticamSwitching.silenceAudioID])
+            variants += candidates.sorted{$0.uuidString<$1.uuidString}.map{Optional($0)}
+        }
+        var prepared:[(UUID?,PreparedMasterMix)]=[]
+        for variant in variants {
+            try Task.checkCancellation()
+            var key=identity;key.append(Data((variant?.uuidString ?? "stored").utf8))
+            let mix=Self.audioMix(routes:routes,masterGainDB:MasterAudio.gainDB(in:snapshot.document.sequence.settings),override:variant)
+            let result=try await MasterMixPreparation.render(asset:raw,mix:mix,duration:duration,settings:limiter,identity:key)
+            prepared.append((variant,result))
+        }
+        try Task.checkCancellation()
+        for track in try await composition.loadTracks(withMediaType:.audio){composition.removeTrack(track)}
+        var processed:[AudioRoute]=[]
+        for (variant,result) in prepared {
+            try Task.checkCancellation()
+            let asset=AVURLAsset(url:result.url)
+            guard let source=try await asset.loadTracks(withMediaType:.audio).first,
+                  let target=composition.addMutableTrack(withMediaType:.audio,preferredTrackID:kCMPersistentTrackID_Invalid) else{throw MediaError.exportUnavailable}
+            let available=try await asset.load(.duration)
+            let length=CMTimeMinimum(end,available)
+            try target.insertTimeRange(.init(start:.zero,duration:length),of:source,at:.zero)
+            processed.append(.init(trackID:target.trackID,assetID:variant ?? snapshot.document.id,
+                                   clip:.init(name:"Master mix",duration:duration,preservesPitch:false),envelope:.init(),group:nil,
+                                   candidate:variant != nil,processedMaster:true,variantID:variant))
+        }
+        return .init(routes:processed,urls:Set(prepared.map{$0.1.url}),leases:prepared.map{$0.1.lease})
     }
 
     /// Checks the actual prepared/native stream, rather than inferring audio from a video asset kind.

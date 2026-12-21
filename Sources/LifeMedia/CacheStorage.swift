@@ -45,11 +45,11 @@ public struct CacheStorage: Sendable {
     public func usageBytes() throws -> Int64 { try files().reduce(0) { $0 + $1.1 } }
     @discardableResult public func cleanup(budget: Int64 = CacheStorage.defaultBudgetBytes, protectedURLs: Set<URL> = []) throws -> Int64 {
         let entries = try files().sorted { $0.2 < $1.2 }
-        let protected = Set((protectedURLs.union(CacheLease.activeURLs)).map { $0.standardizedFileURL.resolvingSymlinksInPath() })
+        let protected = Set(protectedURLs.map { $0.standardizedFileURL.resolvingSymlinksInPath() })
         var remaining = entries.reduce(Int64(0)) { $0 + $1.1 }
         for (url, size, _) in entries where remaining > max(0, budget) {
             guard !protected.contains(url.standardizedFileURL.resolvingSymlinksInPath()) else { continue }
-            try FileManager.default.removeItem(at: url); remaining -= size
+            if try CacheLease.removeIfUnleased(url) { remaining -= size }
         }
         return remaining
     }
@@ -74,6 +74,17 @@ final class CacheLease: @unchecked Sendable {
         }
     }
     static var activeURLs: Set<URL> { lock.withLock { Set(counts.keys) } }
+    /// The last lease check and unlink share the acquisition lock. A consumer
+    /// acquires its lease before testing/creating/opening a cache path, so it
+    /// either prevents this removal or observes an absent file and regenerates.
+    static func removeIfUnleased(_ url:URL)throws->Bool {
+        let canonical=url.standardizedFileURL.resolvingSymlinksInPath()
+        return try lock.withLock {
+            guard counts[canonical] == nil else{return false}
+            do{try FileManager.default.removeItem(at:url);return true}
+            catch let error as CocoaError where error.code == .fileNoSuchFile{return true}
+        }
+    }
 }
 nonisolated(unsafe) private var cacheLeaseKey: UInt8 = 0
 @MainActor func retainCacheLease(_ lease: CacheLease, on item: AVPlayerItem) {

@@ -45,7 +45,7 @@ private func cubeText(size:Int=2,swap:Bool=false)->String {
     invalid=document;invalid.sequence.tracks[0].clips[0].effects?[0].cubeLUT=nil
     #expect(throws:CubeLUTError.invalidCube){try invalid.validate()}
     var legacy=document;legacy.version=20;legacy.sequence.tracks[0].clips[0].effects=nil
-    #expect(try ProjectDocument.decode(JSONEncoder().encode(legacy)).version==21)
+    #expect(try ProjectDocument.decode(JSONEncoder().encode(legacy)).version==ProjectDocument.currentVersion)
 }
 
 @Test func cubeLUTSupports65AndEnforcesAggregateBudgetAndTamperedPayloads()throws {

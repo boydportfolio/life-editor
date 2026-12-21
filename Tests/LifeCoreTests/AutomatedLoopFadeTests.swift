@@ -104,7 +104,7 @@ private func companionFixture() throws -> (ProjectDocument,Clip) {
     #expect(throws:DocumentError.invalidTiming){try invalid.validate()}
     var legacy=document;legacy.version=17;legacy.sequence.tracks[0].clips[0].loopFade=nil
     let migrated=try ProjectDocument.decode(JSONEncoder().encode(legacy))
-    #expect(migrated.version==18 && migrated.sequence.tracks[0].clips[0].loopFade==nil)
+    #expect(migrated.version==ProjectDocument.currentVersion && migrated.sequence.tracks[0].clips[0].loopFade==nil)
     #expect(migrated.sequence.tracks[0].clips[0].volume==clip.volume)
     let isolated=try AudioSourceIsolation.document(assetID:clip.assetID!,start:clip.sourceStart,duration:clip.duration,in:document)
     #expect(isolated.sequence.tracks[0].clips[0].loopFade==nil)
