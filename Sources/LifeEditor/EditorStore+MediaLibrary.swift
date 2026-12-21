@@ -1,9 +1,10 @@
 import Foundation
+import CryptoKit
 import LifeCore
 
 extension EditorStore {
     var mediaLibrary:MediaLibrary { document.library ?? .init() }
-    var libraryEditingAllowed:Bool { placementProposal == nil && !(playing && switchArmed) }
+    var libraryEditingAllowed:Bool { !terminating && placementProposal == nil && !(playing && switchArmed) }
 
     func editLibrary(_ update:(inout MediaLibrary)throws->Void) {
         guard libraryEditingAllowed else { error="Apply or cancel the placement preview, and stop camera recording first.";return }
@@ -52,21 +53,35 @@ extension EditorStore {
         updateLibraryEntry(id){$0.sourceIn=start;$0.sourceOut=end}
     }
     func libraryDrag(for id:UUID)->String? {
-        guard let asset=document.assets.first(where:{$0.id==id}) else{return nil}
+        guard let asset=document.assets.first(where:{$0.id==id}),
+              let revision=librarySourceRevision(asset) else{return nil}
         let range=mediaLibrary.range(for:asset)
-        return MediaLibraryDrag(projectID:document.id,assetID:id,sourceIn:range.start,sourceOut:range.end).string
+        return MediaLibraryDrag(projectID:document.id,assetID:id,sourceIn:range.start,sourceOut:range.end,sourceRevision:revision).string
+    }
+    private func librarySourceRevision(_ asset:MediaAsset)->String? {
+        let encoder=JSONEncoder()
+        encoder.outputFormatting=[.sortedKeys]
+        guard let data=try? encoder.encode(asset) else{return nil}
+        return Data(SHA256.hash(data:data)).base64EncodedString()
+    }
+    private func currentLibraryDrag(_ payload:String)throws->MediaLibraryDrag {
+        let drag=try MediaLibraryDrag.decode(payload)
+        guard drag.projectID==document.id else{throw MediaLibraryError.foreignProject}
+        guard let asset=document.assets.first(where:{$0.id==drag.assetID}) else{throw MediaLibraryError.invalidEntry}
+        let range=mediaLibrary.range(for:asset)
+        guard let revision=drag.sourceRevision,revision==librarySourceRevision(asset),
+              drag.sourceIn==range.start,drag.sourceOut==range.end else{throw MediaLibraryError.staleSource}
+        return drag
     }
     @discardableResult func dropLibraryMedia(_ payload:String,at:RationalTime,trackID:UUID? = nil)->Bool {
         do {
-            let drag=try MediaLibraryDrag.decode(payload)
-            guard drag.projectID==document.id else{throw MediaLibraryError.foreignProject}
-            return addLibraryAsset(drag.assetID,sourceStart:drag.sourceIn,sourceEnd:drag.sourceOut,at:at,trackID:trackID)
+            let drag=try currentLibraryDrag(payload)
+            return addLibraryAsset(drag.assetID,at:at,trackID:trackID)
         }catch{self.error=Self.message(error);return false}
     }
     func libraryPlacement(_ payload:String,at:RationalTime,trackID:UUID? = nil)throws->(document:ProjectDocument,clipID:UUID) {
-        let drag=try MediaLibraryDrag.decode(payload)
-        guard drag.projectID==document.id else{throw MediaLibraryError.foreignProject}
-        return try libraryPlacement(assetID:drag.assetID,sourceStart:drag.sourceIn,sourceEnd:drag.sourceOut,at:at,trackID:trackID)
+        let drag=try currentLibraryDrag(payload)
+        return try libraryPlacement(assetID:drag.assetID,sourceStart:nil,sourceEnd:nil,at:at,trackID:trackID)
     }
     private func libraryPlacement(assetID id:UUID,sourceStart:RationalTime?,sourceEnd:RationalTime?,at:RationalTime,
                                   trackID:UUID?)throws->(document:ProjectDocument,clipID:UUID) {
@@ -74,12 +89,22 @@ extension EditorStore {
         guard let asset=document.assets.first(where:{$0.id==id}) else{throw MediaLibraryError.invalidEntry}
         let range=mediaLibrary.range(for:asset),entry=mediaLibrary.entry(for:id)
         var baseline=document
+        let start=sourceStart ?? range.start,end=sourceEnd ?? range.end
+        if start != range.start || end != range.end {
+            var library=mediaLibrary
+            var updated=entry
+            updated.sourceIn=start
+            updated.sourceOut=end
+            if let index=library.entries.firstIndex(where:{$0.assetID==id}){library.entries[index]=updated}
+            else{library.entries.append(updated)}
+            baseline.library=library
+        }
         if asset.kind == .video,
            !baseline.sequence.tracks.contains(where:{$0.kind == .video && !$0.clips.isEmpty}),
            let width=entry.width,let height=entry.height,let rate=entry.frameRate {
             baseline.sequence.settings=Self.firstVideoSettings(width:width,height:height,rate:rate,current:baseline.sequence.settings)
         }
-        return try MediaLibraryEditing.placing(assetID:id,sourceIn:sourceStart ?? range.start,sourceOut:sourceEnd ?? range.end,
+        return try MediaLibraryEditing.placing(assetID:id,sourceIn:start,sourceOut:end,
                                                at:at,trackID:trackID,in:baseline)
     }
     @discardableResult func addLibraryAsset(_ id:UUID,sourceStart:RationalTime? = nil,sourceEnd:RationalTime? = nil,

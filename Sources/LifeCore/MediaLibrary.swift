@@ -62,7 +62,7 @@ public struct MediaLibrary: Codable, Equatable, Sendable {
 }
 
 public enum MediaLibraryError: LocalizedError {
-    case invalidName, invalidEntry, invalidRange, incompatibleTrack, multicamMember, foreignProject
+    case invalidName, invalidEntry, invalidRange, incompatibleTrack, multicamMember, foreignProject, staleSource
     public var errorDescription:String? {
         switch self {
         case .invalidName: return "Use a name between 1 and 1024 bytes."
@@ -71,6 +71,7 @@ public enum MediaLibraryError: LocalizedError {
         case .incompatibleTrack: return "Drop this media on a matching video, audio or image track."
         case .multicamMember: return "This recording belongs to a multicam group. Use its camera controls instead."
         case .foreignProject: return "Drag media from this project's library."
+        case .staleSource: return "This source changed. Drag it again from the media library."
         }
     }
 }
@@ -82,8 +83,10 @@ public struct MediaLibraryDrag: Codable, Equatable, Sendable {
     public var assetID:UUID
     public var sourceIn:RationalTime
     public var sourceOut:RationalTime
-    public init(projectID:UUID,assetID:UUID,sourceIn:RationalTime,sourceOut:RationalTime) {
+    public var sourceRevision:String?
+    public init(projectID:UUID,assetID:UUID,sourceIn:RationalTime,sourceOut:RationalTime,sourceRevision:String? = nil) {
         self.projectID=projectID;self.assetID=assetID;self.sourceIn=sourceIn;self.sourceOut=sourceOut
+        self.sourceRevision=sourceRevision
     }
     public var string:String? { (try? JSONEncoder().encode(self)).flatMap { String(data:$0,encoding:.utf8) }.map { Self.prefix+$0 } }
     public static func decode(_ string:String)throws->Self {

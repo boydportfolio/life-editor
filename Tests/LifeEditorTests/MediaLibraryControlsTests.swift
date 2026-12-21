@@ -1,6 +1,8 @@
 import Foundation
+@preconcurrency import AVFoundation
 import Testing
 import LifeCore
+import LifeMedia
 @testable import LifeEditor
 
 @MainActor @Test func libraryOrganizationAndPlacementAreUndoableAndProjectScoped() throws {
@@ -62,6 +64,47 @@ import LifeCore
     #expect(store.document==used)
 }
 
+@MainActor @Test func libraryDropRevalidatesSourceRangeAndRelink() throws {
+    let store=EditorStore()
+    let asset=MediaAsset(url:URL(fileURLWithPath:"/tmp/library-stale.wav"),kind:.audio,duration:.init(value:8,timescale:1))
+    store.replace(ProjectDocument(assets:[asset]))
+    let wholeSourceDrag=try #require(store.libraryDrag(for:asset.id))
+    store.setLibraryRange(asset.id,start:.init(value:1,timescale:1),end:.init(value:3,timescale:1))
+    let ranged=store.document
+    #expect(throws:MediaLibraryError.staleSource){try store.libraryPlacement(wholeSourceDrag,at:.zero)}
+    #expect(!store.dropLibraryMedia(wholeSourceDrag,at:.zero) && store.document==ranged)
+
+    let preRelinkDrag=try #require(store.libraryDrag(for:asset.id))
+    var relinked=ranged
+    relinked.assets[0].url=URL(fileURLWithPath:"/tmp/library-relinked.wav")
+    store.replace(relinked)
+    #expect(!store.dropLibraryMedia(preRelinkDrag,at:.zero) && store.document==relinked)
+    let fresh=try #require(store.libraryDrag(for:asset.id))
+    #expect(store.dropLibraryMedia(fresh,at:.zero))
+    #expect(store.selectedClip?.sourceStart == .init(value:1,timescale:1))
+    #expect(store.selectedClip?.duration == .init(value:2,timescale:1))
+}
+
+@MainActor @Test func libraryRangeAndPlacementCommitTogether() throws {
+    let store=EditorStore()
+    let second=RationalTime(value:1,timescale:1)
+    let asset=MediaAsset(url:URL(fileURLWithPath:"/tmp/library-atomic.wav"),kind:.audio,duration:.init(value:8,timescale:1))
+    let clip=Clip(assetID:asset.id,duration:second)
+    let track=Track(name:"Music",kind:.audio,clips:[clip])
+    let original=ProjectDocument(sequence:.init(tracks:[track]),assets:[asset])
+    store.replace(original)
+    let end=RationalTime(value:3,timescale:1)
+    #expect(!store.addLibraryAsset(asset.id,sourceStart:second,sourceEnd:end,at:.zero,trackID:track.id))
+    #expect(store.document==original)
+    #expect(store.addLibraryAsset(asset.id,sourceStart:second,sourceEnd:end,at:clip.end,trackID:track.id))
+    let added=store.document
+    #expect(store.mediaLibrary.range(for:asset).start==second)
+    #expect(store.mediaLibrary.range(for:asset).end==end)
+    #expect(store.selectedClip?.sourceStart==second)
+    store.undo();#expect(store.document==original)
+    store.redo();#expect(store.document==added)
+}
+
 @MainActor @Test(.enabled(if:ProcessInfo.processInfo.environment["LIFE_RUN_MEDIA_INTEGRATION"]=="1"))
 func libraryOnlyImportSavesCollectsAndPlacesRealAudioRange() async throws {
     let root=FileManager.default.temporaryDirectory.appendingPathComponent("life-library-"+UUID().uuidString)
@@ -73,7 +116,10 @@ func libraryOnlyImportSavesCollectsAndPlacesRealAudioRange() async throws {
     func uint32(_ value:UInt32){withUnsafeBytes(of:value.littleEndian){wav.append(contentsOf:$0)}}
     func uint16(_ value:UInt16){withUnsafeBytes(of:value.littleEndian){wav.append(contentsOf:$0)}}
     text("RIFF");uint32(36+9600);text("WAVEfmt ");uint32(16);uint16(1);uint16(1);uint32(48000);uint32(96000);uint16(2);uint16(16);text("data");uint32(9600)
-    wav.append(Data(repeating:0,count:9600));try wav.write(to:url)
+    for frame in 0..<4800 {
+        uint16(frame<480 ? 0 : frame<2400 ? 8192 : 16384)
+    }
+    try wav.write(to:url)
     let store=EditorStore(),initial=store.document
     try await store.importMediaURLs([url],toTimeline:false)
     let imported=store.document,asset=try #require(imported.assets.first)
@@ -94,5 +140,13 @@ func libraryOnlyImportSavesCollectsAndPlacesRealAudioRange() async throws {
     #expect(store.addLibraryAsset(asset.id))
     #expect(store.selectedClip?.sourceStart == .init(value:1,timescale:100))
     #expect(store.selectedClip?.duration == .init(value:4,timescale:100))
+    let output=root.appendingPathComponent("Source range.wav")
+    try await MediaPipeline().export(.init(document:store.document),to:output,options:.init(format:.wav))
+    let exported=try AVAudioFile(forReading:output)
+    #expect(exported.length==1920)
+    let samples=try #require(AVAudioPCMBuffer(pcmFormat:exported.processingFormat,frameCapacity:1920))
+    try exported.read(into:samples)
+    let channel=try #require(samples.floatChannelData?[0])
+    #expect(abs(channel[0]-0.25)<0.001 && abs(channel[1919]-0.25)<0.001)
     store.undo();#expect(store.document==reopened)
 }

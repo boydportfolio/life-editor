@@ -129,8 +129,10 @@ private struct MediaLibraryThumbnail:View {
         ZStack{Color.black.opacity(0.45);if let image{Image(decorative:image,scale:1).resizable().scaledToFit()}else{Image(systemName:asset.kind == .audio ? "waveform":"photo").foregroundStyle(.secondary)}}
             .clipShape(RoundedRectangle(cornerRadius:3))
             .task(id:asset.preparedURL ?? asset.url){
+                image=nil
                 guard asset.kind != .audio else{return}
-                image=try? await MediaPipeline().thumbnail(asset:asset)
+                let thumbnail=try? await MediaPipeline().thumbnail(asset:asset)
+                if !Task.isCancelled{image=thumbnail}
             }
     }
 }
@@ -143,21 +145,39 @@ private struct MediaLibrarySourcePreview:View {
     @State private var sourceOut=1.0
     @State private var title=""
     @State private var destination="new"
+    private var sourceURL:URL{asset.preparedURL ?? asset.url}
     private var entry:MediaLibrary.Entry{store.mediaLibrary.entry(for:asset.id)}
     private var compatibleTracks:[Track]{store.document.sequence.tracks.filter{$0.kind == (asset.kind == .video ? .video:asset.kind == .audio ? .audio:.image) && !$0.isLocked && !TrackDuplication.isMulticamMember($0,in:store.document)}}
-    private var validRange:Bool{sourceIn.isFinite && sourceOut.isFinite && sourceIn>=0 && sourceOut>sourceIn && sourceOut<=asset.duration.seconds && (asset.kind != .image || sourceIn==0)}
+    private var validRange:Bool{
+        guard sourceIn.isFinite,sourceOut.isFinite,sourceIn>=0,sourceOut<=asset.duration.seconds,
+              sourceOut<=86400 else{return false}
+        return (try? MediaLibrary.validateRange(start:sourceTime(sourceIn),end:sourceTime(sourceOut),asset:asset)) != nil
+    }
     var body:some View {
         VStack(spacing:8){
             HStack{TextField("Media name",text:$title).textFieldStyle(.plain).onSubmit{store.updateLibraryEntry(asset.id){$0.name=title}}
                 Button{store.updateLibraryEntry(asset.id){$0.isFavorite.toggle()}}label:{Image(systemName:entry.isFavorite ? "star.fill":"star").frame(width:24,height:24)}.help("Favorite media").accessibilityLabel("Favorite media").accessibilityValue(entry.isFavorite ? "On":"Off")
                 Button{preview.close();store.librarySelection=nil}label:{Image(systemName:"xmark").frame(width:22,height:22)}.help("Close source preview").accessibilityLabel("Close source preview")
             }
-            if asset.kind == .image {
+            if let failure=preview.failure {
+                HStack {
+                    Label(failure,systemImage:"exclamationmark.triangle").font(.caption)
+                    Spacer()
+                    Button("Retry Preview",action:openPreview)
+                }
+            }else if asset.kind == .image {
                 MediaLibraryThumbnail(asset:asset).frame(height:100)
-            }else{LibraryPlayerSurface(player:preview.player).frame(height:100).accessibilityLabel("Source preview")}
-            if asset.kind != .image {
+            }else{
+                LibraryPlayerSurface(player:preview.player).frame(height:100).accessibilityLabel("Source preview")
                 Slider(value:Binding(get:{min(asset.duration.seconds,max(0,preview.position))},set:{preview.seek($0)}),in:0...max(0.001,asset.duration.seconds)).accessibilityLabel("Source position seconds")
-                HStack{Text(String(format:"%.3f s",preview.position)).monospacedDigit();Spacer();Button("In"){sourceIn=min(preview.position,sourceOut);saveRange()}.disabled(preview.position>=sourceOut);Button("Out"){sourceOut=min(asset.duration.seconds,preview.position);saveRange()}.disabled(preview.position<=sourceIn)}.font(.caption)
+                HStack{Text(String(format:"%.3f s",preview.position)).monospacedDigit();Spacer()
+                    Button("In"){sourceIn=min(preview.position,sourceOut);saveRange()}
+                        .disabled(preview.position>=sourceOut || !store.libraryEditingAllowed)
+                        .accessibilityLabel("Set source In at preview position")
+                    Button("Out"){sourceOut=min(asset.duration.seconds,preview.position);saveRange()}
+                        .disabled(preview.position<=sourceIn || !store.libraryEditingAllowed)
+                        .accessibilityLabel("Set source Out at preview position")
+                }.font(.caption)
             }
             HStack(spacing:5){
                 Text("In").font(.caption)
@@ -172,18 +192,43 @@ private struct MediaLibrarySourcePreview:View {
                 if let width=entry.width,let height=entry.height,width>0{Text("\(width)×\(height)").font(.caption2).foregroundStyle(.secondary)}
             }
             Picker("Add to",selection:$destination){Text("New Track").tag("new");ForEach(compatibleTracks){track in Text(track.name).tag(track.id.uuidString)}}.accessibilityLabel("Library destination track")
-            HStack{Text(String(format:"%.3f s",sourceOut-sourceIn)).font(.caption).monospacedDigit().foregroundStyle(validRange ? Color.secondary:Color.red);Spacer();Button{saveRange();preview.pause();store.addLibraryAsset(asset.id,sourceStart:sourceTime(sourceIn),sourceEnd:sourceTime(sourceOut),trackID:UUID(uuidString:destination))}label:{Label("Add",systemImage:"plus.rectangle.on.rectangle")}.disabled(!validRange || !store.libraryEditingAllowed)}
+            HStack{
+                Text(String(format:"%.3f s",sourceOut-sourceIn)).font(.caption).monospacedDigit().foregroundStyle(validRange ? Color.secondary:Color.red)
+                Spacer()
+                Button{
+                    if store.addLibraryAsset(asset.id,sourceStart:sourceTime(sourceIn),sourceEnd:sourceTime(sourceOut),trackID:UUID(uuidString:destination)){preview.pause()}
+                }label:{Label("Add",systemImage:"plus.rectangle.on.rectangle")}
+                    .accessibilityLabel("Add source range to timeline")
+                    .disabled(!validRange || !store.libraryEditingAllowed)
+            }
         }
-        .onAppear{store.stopPlayback();let range=store.mediaLibrary.range(for:asset);sourceIn=range.start.seconds;sourceOut=range.end.seconds;title=store.mediaLibrary.displayName(for:asset);if asset.kind != .image{preview.open(asset.preparedURL ?? asset.url)}}
+        .onAppear{store.stopPlayback();loadRange();title=store.mediaLibrary.displayName(for:asset);openPreview()}
+        .onChange(of:asset){old,new in
+            if old.duration != new.duration{loadRange()}
+            if old.url != new.url || old.preparedURL != new.preparedURL || old.kind != new.kind{openPreview()}
+            if entry.name==nil{title=store.mediaLibrary.displayName(for:asset)}
+        }
         .onChange(of:entry){old,new in
             if old.sourceIn != new.sourceIn || old.sourceOut != new.sourceOut {
-                let range=store.mediaLibrary.range(for:asset);sourceIn=range.start.seconds;sourceOut=range.end.seconds
+                loadRange()
             }
             if old.name != new.name {title=store.mediaLibrary.displayName(for:asset)}
         }
+        .onChange(of:compatibleTracks.map(\.id)){_,ids in
+            if let id=UUID(uuidString:destination),!ids.contains(id){destination="new"}
+        }
+        .onChange(of:store.playing){_,playing in if playing{preview.pause()}}
         .onDisappear{preview.close()}
     }
+    private func loadRange(){
+        let range=store.mediaLibrary.range(for:asset)
+        sourceIn=range.start.seconds;sourceOut=range.end.seconds
+    }
+    private func openPreview(){preview.open(sourceURL,playable:asset.kind != .image)}
     private func sourceTime(_ seconds:Double)->RationalTime{
+        let range=store.mediaLibrary.range(for:asset)
+        if seconds==range.start.seconds{return range.start}
+        if seconds==range.end.seconds{return range.end}
         if seconds>=asset.duration.seconds{return asset.duration}
         return .init(value:Int64((min(86400,max(0,seconds))*48000).rounded()),timescale:48000)
     }
@@ -193,14 +238,38 @@ private struct MediaLibrarySourcePreview:View {
 @MainActor private final class MediaLibraryPreviewPlayer:ObservableObject {
     let player=AVPlayer()
     @Published var position=0.0
+    @Published var failure:String?
     private var observer:Any?
-    func open(_ url:URL){
-        close();player.replaceCurrentItem(with:AVPlayerItem(url:url))
-        observer=player.addPeriodicTimeObserver(forInterval:CMTime(value:1,timescale:10),queue:.main){[weak self] time in Task{@MainActor in if time.seconds.isFinite{self?.position=max(0,time.seconds)}}}
+    private var statusObserver:NSKeyValueObservation?
+    private var session=UUID()
+    func open(_ url:URL,playable:Bool){
+        close()
+        guard FileManager.default.fileExists(atPath:url.path) else{failure="Source file unavailable";return}
+        guard playable else{return}
+        let item=AVPlayerItem(url:url),session=self.session
+        player.replaceCurrentItem(with:item)
+        statusObserver=item.observe(\.status,options:[.initial,.new]){[weak self] item,_ in
+            guard item.status == .failed else{return}
+            Task{@MainActor in
+                guard self?.session==session else{return}
+                self?.failure="Source preview unavailable"
+            }
+        }
+        observer=player.addPeriodicTimeObserver(forInterval:CMTime(value:1,timescale:10),queue:.main){[weak self] time in
+            Task{@MainActor in
+                if self?.session==session,time.seconds.isFinite{self?.position=max(0,time.seconds)}
+            }
+        }
     }
     func seek(_ seconds:Double){position=seconds;player.seek(to:CMTime(seconds:seconds,preferredTimescale:48000),toleranceBefore:.zero,toleranceAfter:.zero)}
     func pause(){player.pause()}
-    func close(){player.pause();if let observer{player.removeTimeObserver(observer)};observer=nil;player.replaceCurrentItem(with:nil);position=0}
+    func close(){
+        session=UUID()
+        player.pause()
+        statusObserver?.invalidate();statusObserver=nil
+        if let observer{player.removeTimeObserver(observer)}
+        observer=nil;player.replaceCurrentItem(with:nil);position=0;failure=nil
+    }
 }
 
 
